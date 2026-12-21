@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Đấu Trường Lớp Học — 5 Trò Chơi Arcade</title>
+<link rel="stylesheet" href="./theme.css">
+</head>
+<body>
+<canvas id="fx-canvas"></canvas>
+
+<!-- Global Top-Right HUD -->
+<div class="hud-controls">
+  <button class="icon-btn" id="btn-music" title="Bật/Tắt nhạc nền (M)">🎵</button>
+  <button class="icon-btn" id="btn-sfx" title="Bật/Tắt hiệu ứng âm thanh">🔊</button>
+  <button class="icon-btn" id="btn-fs" title="Toàn màn hình (F)">⛶</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- ================= SCREEN 1: CHỌN CHẾ ĐỘ CHÍNH ================= -->
+<section id="screen-mode" class="screen active">
+  <div class="tile-bg"><div class="tile-pattern"></div><div class="sparkle-dots"></div></div>
+  <div class="mode-content">
+    <div class="hero-badge">✨ TRÒ CHƠI LỚP HỌC • OFFLINE 5 TRONG 1</div>
+    <h1 class="hero-title">ĐẤU TRƯỜNG <span>LỚP HỌC</span></h1>
+    <p class="hero-sub">Chọn chế độ chơi trước, nhập danh sách học sinh &amp; câu hỏi nhanh chóng, sau đó mở ngay 5 trò chơi hoạt hình siêu sinh động!</p>
+    <div class="mode-grid">
+      <div class="mode-card" onclick="App.chooseMode('call')">
+        <div class="mode-icon-wrap" id="mode-icon-call"></div>
+        <h2>Gọi Tên Học Sinh</h2>
+        <p>Chọn ngẫu nhiên công bằng, không lặp lại qua Câu cá, Đua xe, UFO, Mũ ảo thuật &amp; Xé túi mù!</p>
+        <div class="mode-cta">🎯 Bắt đầu Gọi tên</div>
+      </div>
+      <div class="mode-card quiz-card" onclick="App.chooseMode('quiz')">
+        <div class="mode-icon-wrap" id="mode-icon-quiz"></div>
+        <h2>Trắc Nghiệm Vui</h2>
+        <p>Kết hợp câu hỏi A–B–C–D, gọi tên học sinh trả lời, đếm ngược, cộng điểm &amp; săn thưởng BabyThree!</p>
+        <div class="mode-cta">❓ Bắt đầu Trắc nghiệm</div>
+      </div>
+    </div>
+    <div class="mode-footer-links">
+      <button class="pill-btn" onclick="App.openSpriteDrawer()">🎨 Tùy chỉnh ảnh 3D Chibi</button>
+      </div>
+  </div>
+</section>
+
+<!-- ================= SCREEN 2: NHẬP TÊN & CÂU HỎI ================= -->
+<section id="screen-setup" class="screen">
+  <div class="tile-bg"><div class="tile-pattern"></div></div>
+  <div class="topbar-simple">
+    <button class="pill-btn" onclick="App.showScreen('mode')">← Đổi chế độ</button>
+    <h1>Chuẩn bị dữ liệu lớp học</h1>
+    <span class="mode-chip" id="setup-mode-chip">🎯 Gọi tên học sinh</span>
+  </div>
+  <div class="setup-body" id="setup-body">
+    <!-- Roster Panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <h3>👧 Danh sách học sinh</h3>
+        <span class="count-badge" id="student-count-badge">16 học sinh</span>
+      </div>
+      <textarea id="student-input" class="setup-textarea" placeholder="Nhập mỗi tên học sinh trên 1 dòng...&#10;Ví dụ:&#10;Minh Anh&#10;Gia Bảo&#10;Bảo Ngọc"></textarea>
+      <div class="row-actions">
+        <label class="mini-btn primary" for="roster-file">📂 Nhập file .TXT / .CSV</label>
+        <input type="file" id="roster-file" accept=".txt,.csv" style="display:none" onchange="App.importRosterFile(event)">
+        <button class="mini-btn" onclick="App.shuffleStudents()">🔀 Xáo trộn</button>
+        <button class="mini-btn" onclick="App.loadSampleStudents()">✨ Tên mẫu (16 HS)</button>
+        <button class="mini-btn danger" onclick="App.clearStudents()">🗑 Xóa hết</button>
+      </div>
+      <div class="toggle-row">
+        <span>🚫 Không gọi lặp lại cho đến khi hết lớp</span>
+        <input type="checkbox" id="opt-norepeat" checked onchange="App.saveSettings()">
+      </div>
+      <div class="toggle-row">
+        <span id="called-status-text">Đã gọi: 0 / 16 học sinh</span>
+        <button class="mini-btn" onclick="App.resetCalledList()">↺ Đặt lại lượt gọi</button>
+      </div>
+    </div>
+
+    <!-- Quiz Panel -->
+    <div class="panel" id="quiz-setup-panel">
+      <div class="panel-header">
+        <h3>❓ Ngân hàng câu hỏi A–B–C–D</h3>
+        <span class="count-badge" id="question-count-badge">8 câu hỏi</span>
+      </div>
+      <div class="row-actions" style="margin-top:0; margin-bottom:12px;">
+        <button class="mini-btn primary" onclick="App.addQuestion()">＋ Thêm câu hỏi</button>
+        <button class="mini-btn" onclick="App.openBulkQuizModal()">📋 Dán nhanh nhiều câu</button>
+        <button class="mini-btn" onclick="App.loadSampleQuestions()">✨ Câu hỏi mẫu</button>
+        <button class="mini-btn danger" onclick="App.clearQuestions()">🗑 Xóa hết</button>
+      </div>
+      <div class="toggle-row" style="margin-top:0; margin-bottom:10px; flex-wrap:wrap;">
+        <span>⏱ Thời gian mỗi câu:</span>
+        <div class="timer-pills" id="timer-pills">
+          <button class="timer-pill" data-sec="10" onclick="App.setTimerSec(10)">10s</button>
+          <button class="timer-pill active" data-sec="15" onclick="App.setTimerSec(15)">15s</button>
+          <button class="timer-pill" data-sec="20" onclick="App.setTimerSec(20)">20s</button>
+          <button class="timer-pill" data-sec="30" onclick="App.setTimerSec(30)">30s</button>
+          <button class="timer-pill" data-sec="0" onclick="App.setTimerSec(0)">Không giới hạn</button>
+        </div>
+      </div>
+      <div class="q-list" id="q-list-editor"></div>
+    </div>
+  </div>
+  <div class="setup-sticky-bar">
+    <button class="pill-btn" onclick="App.openSpriteDrawer()">🎨 Tùy chỉnh ảnh 3D</button>
+    <button class="btn-3d btn-gold" onclick="App.goToGameMenu()">Tiếp tục → Chọn trò chơi 🎮</button>
+  </div>
+</section>
+
+<!-- ================= SCREEN 3: CHỌN CHẾ ĐỘ CHƠI (LEFT SIDE REF STYLE) ================= -->
+<section id="screen-menu" class="screen">
+  <div class="tile-bg"><div class="tile-pattern"></div><div class="sparkle-dots"></div></div>
+  <div class="menu-topleft">
+    <button class="pill-btn" onclick="App.showScreen('setup')">← Dữ liệu</button>
+    <span class="menu-status-pill" id="menu-status-pill">🎯 Gọi tên • 16 HS</span>
+  </div>
+  <div class="menu-header-band">
+    <h1>Chọn chế độ chơi</h1>
+  </div>
+  <div class="games-grid-wrap">
+    <div class="games-row-top">
+      <div class="game-tile" data-game="fishing" onclick="App.launchGame('fishing')" onmouseenter="Sound.play('boop')">
+        <div class="tile-art" id="tile-art-fishing"></div>
+        <div class="tile-logo-text logo-fish">CÂU CÁ ĐẠI DƯƠNG</div>
+      </div>
+      <div class="game-tile" data-game="racing" onclick="App.launchGame('racing')" onmouseenter="Sound.play('boop')">
+        <div class="tile-art" id="tile-art-racing"></div>
+        <div class="tile-logo-text logo-race">ĐƯỜNG ĐUA TỐC ĐỘ</div>
+      </div>
+      <div class="game-tile" data-game="ufo" onclick="App.launchGame('ufo')" onmouseenter="Sound.play('boop')">
+        <div class="tile-art" id="tile-art-ufo"></div>
+        <div class="tile-logo-text logo-ufo">UFO HÚT HỌC SINH</div>
+      </div>
+    </div>
+    <div class="games-row-bottom">
+      <div class="game-tile" data-game="magic" onclick="App.launchGame('magic')" onmouseenter="Sound.play('boop')">
+        <div class="tile-art" id="tile-art-magic"></div>
+        <div class="tile-logo-text logo-magic">HỘP QUÀ MA THUẬT</div>
+      </div>
+      <div class="game-tile" data-game="blindbag" onclick="App.launchGame('blindbag')" onmouseenter="Sound.play('boop')">
+        <div class="tile-art" id="tile-art-blindbag"></div>
+        <div class="tile-logo-text logo-bag">XÉ TÚI MÙ</div>
+      </div>
+    </div>
+  </div>
+  <div class="menu-bottom-bar">
+    <button class="pill-btn" onclick="App.openSpriteDrawer()">🎨 Tùy chỉnh ảnh 3D Chibi</button>
+    <button class="pill-btn" onclick="App.openScoreboard()">🏆 Bảng vinh danh &amp; Sưu tập</button>
+  </div>
+</section>
+
+<!-- ================= SCREEN 4: ACTIVE GAME STAGE ================= -->
+<section id="screen-game" class="screen">
+  <div class="game-topbar">
+    <button class="pill-btn" onclick="App.backToMenu()">← Chọn trò</button>
+    <div class="game-title-pill" id="game-header-title">🎣 Câu Cá Đại Dương</div>
+    <span class="stat-chip" id="game-mode-chip">🎯 Gọi tên</span>
+    <span class="stat-chip" id="game-left-chip">Còn: 16 HS</span>
+    <span class="stat-chip" id="game-q-chip" style="display:none">Câu: 1/8</span>
+    <button class="pill-btn" style="margin-left:auto" onclick="App.openScoreboard()">🏆 BXH</button>
+    <button class="pill-btn" onclick="App.restartCurrentGame()">↺ Chơi lại</button>
+  </div>
+  <div class="game-stage" id="game-stage"></div>
+</section>
+
+<!-- ================= QUIZ MODAL ================= -->
+<div class="overlay-modal" id="quiz-modal">
+  <div class="overlay-card">
+    <div class="quiz-header">
+      <div class="student-turn-badge" id="quiz-student-badge">🎯 Học sinh: Minh Anh</div>
+      <span class="count-badge" id="quiz-timer-label">⏱ 15s</span>
+    </div>
+    <div class="timer-bar-wrap" id="quiz-timer-wrap"><div class="timer-bar-fill" id="quiz-timer-fill"></div></div>
+    <div class="quiz-q-text" id="quiz-q-text">Câu hỏi sẽ hiển thị ở đây?</div>
+    <div class="quiz-options-grid" id="quiz-options-grid"></div>
+    <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <span style="font-size:13px; color:#6b7280; font-weight:700;">Phím tắt: 1/2/3/4 để chọn nhanh A/B/C/D</span>
+      <button class="mini-btn" id="quiz-skip-btn" onclick="QuizUI.skip()">Bỏ qua câu →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= REVEAL / RESULT MODAL ================= -->
+<div class="overlay-modal" id="reveal-modal">
+  <div class="overlay-card" style="max-width:540px; text-align:center;">
+    <div class="reveal-banner" id="reveal-content"></div>
+    <div style="margin-top:20px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap;" id="reveal-actions">
+      <button class="btn-3d btn-gold" onclick="App.closeReveal()">Tiếp tục ✨</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SCOREBOARD & COLLECTION MODAL ================= -->
+<div class="overlay-modal" id="scoreboard-modal">
+  <div class="overlay-card" style="max-width:860px;">
+    <div class="panel-header">
+      <h3>🏆 Bảng Vinh Danh &amp; Tủ Sưu Tập</h3>
+      <button class="mini-btn" onclick="App.closeModal('scoreboard-modal')">✕ Đóng</button>
+    </div>
+    <div id="scoreboard-body"></div>
+    <div class="row-actions" style="justify-content:flex-end; margin-top:16px;">
+      <button class="mini-btn primary" onclick="App.exportScoreCSV()">📥 Xuất CSV (Excel)</button>
+      <button class="mini-btn danger" onclick="App.resetScoresAndCollections()">🗑 Đặt lại điểm &amp; quà</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BULK QUIZ IMPORT MODAL ================= -->
+<div class="overlay-modal" id="bulk-modal">
+  <div class="overlay-card" style="max-width:680px;">
+    <div class="panel-header">
+      <h3>📋 Dán nhanh nhiều câu hỏi</h3>
+      <button class="mini-btn" onclick="App.closeModal('bulk-modal')">✕ Đóng</button>
+    </div>
+    <p style="font-size:13.5px; color:#5b437a; font-weight:700; margin-bottom:10px; line-height:1.5;">
+      Mỗi dòng 1 câu theo mẫu: <code>Câu hỏi | Đáp án A | Đáp án B | Đáp án C | Đáp án D | Chữ cái đúng (A/B/C/D)</code>
+    </p>
+    <textarea id="bulk-textarea" class="setup-textarea" style="min-height:190px;" placeholder="Thủ đô của Việt Nam là gì? | TP.HCM | Đà Nẵng | Hà Nội | Huế | C&#10;7 × 8 bằng bao nhiêu? | 54 | 56 | 64 | 48 | B"></textarea>
+    <div class="row-actions" style="justify-content:flex-end; margin-top:14px;">
+      <button class="mini-btn" onclick="App.closeModal('bulk-modal')">Hủy</button>
+      <button class="btn-3d btn-purple" style="padding:10px 22px; font-size:15px;" onclick="App.applyBulkQuiz()">Thêm vào danh sách</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CUSTOM 3D SPRITE DRAWER MODAL ================= -->
+<div class="overlay-modal" id="sprite-modal">
+  <div class="overlay-card" style="max-width:860px;">
+    <div class="panel-header">
+      <h3>🎨 Tùy chỉnh ảnh nhân vật 3D Chibi</h3>
+      <button class="mini-btn" onclick="App.closeModal('sprite-modal')">✕ Đóng</button>
+    </div>
+    <p style="font-size:13.5px; color:#4b5563; font-weight:700; line-height:1.5;">
+      Mặc định trò chơi đã tích hợp sẵn toàn bộ hình vẽ hoạt hình SVG siêu mượt để chạy <b>100% offline</b>. Nếu muốn nâng cấp lên các ảnh nhân vật <b>3D Chibi</b> bạn đã lưu, chỉ cần bấm vào từng ô để nạp (tự động lưu trong trình duyệt qua IndexedDB, không cần nạp lại lần sau!).
+    </p>
+    <div class="toggle-row" style="margin-top:10px;">
+      <span>🪄 Tự động tách nền trắng xung quanh ảnh khi tải lên (giữ áo trắng bên trong)</span>
+      <input type="checkbox" id="opt-remove-bg" checked>
+    </div>
+    <div class="sprite-slot-grid" id="sprite-slot-grid"></div>
+    <div class="row-actions" style="justify-content:flex-end; margin-top:16px;">
+      <button class="mini-btn danger" onclick="Sprites.clearAll()">↺ Khôi phục toàn bộ hình SVG gốc</button>
+    </div>
+  </div>
+</div>
+
+<div id="traffic-countdown" class="traffic-light">3</div>
+<script src="./visual-assets.js"></script>
+<script>
+'use strict';
+
+/* =====================================================================
+   1. SMART SPRITE MANAGER (SVG FALLBACK + INDEXEDDB 3D PNG OVERRIDE)
+   ===================================================================== */
+const SPRITE_SLOTS = [
+  { key: 'fisher',    label: '1. Bé câu cá & Thuyền',     game: 'Câu cá' },
+  { key: 'fish',      label: '2. Cá vàng chibi',          game: 'Câu cá' },
+  { key: 'car',       label: '3. Xe đua chibi (phải)',    game: 'Đường đua' },
+  { key: 'ufo',       label: '4. Đĩa bay UFO',            game: 'UFO' },
+  { key: 'student',   label: '5. Học sinh chibi',         game: 'UFO' },
+  { key: 'teacher',   label: '6. Cô giáo & Đũa phép',     game: 'Ma thuật' },
+  { key: 'hat',       label: '7. Mũ ảo thuật',            game: 'Ma thuật' },
+  { key: 'bag',       label: '8. Túi mù pastel',          game: 'Túi mù' },
+  { key: 'babythree', label: '9. Bé BabyThree thỏ hồng',  game: 'Túi mù / Quà' }
+];
+
+const Sprites = {
+  cache: {},
+  db: null,
+  async init() {
+    return new Promise(resolve => {
+      try {
+        const req = indexedDB.open('ClassArcadeSpritesDB', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('sprites')) db.createObjectStore('sprites');
+        };
+        req.onsuccess = e => {
+          this.db = e.target.result;
+          const tx = this.db.transaction('sprites', 'readonly');
+          const store = tx.objectStore('sprites');
+          const getAll = store.openCursor();
+          getAll.onsuccess = ev => {
+            const c = ev.target.result;
+            if (c) { this.cache[c.key] = c.value; c.continue(); }
+            else resolve();
+          };
+          getAll.onerror = () => resolve();
+        };
+        req.onerror = () => resolve();
+      } catch (err) { resolve(); }
+    });
+  },
+  get(key) { return this.cache[key] || null; },
+  async set(key, dataUrl) {
+    this.cache[key] = dataUrl;
+    if (!this.db) return;
+    return new Promise(res => {
+      const tx = this.db.transaction('sprites', 'readwrite');
+      tx.objectStore('sprites').put(dataUrl, key);
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    });
+  },
+  async clearAll() {
+    this.cache = {};
+    if (this.db) {
+      await new Promise(res => {
+        const tx = this.db.transaction('sprites', 'readwrite');
+        tx.objectStore('sprites').clear();
+        tx.oncomplete = () => res();
+      });
+    }
+    App.renderMenuLogos();
+    App.renderSpriteSlots();
+    if (App.activeGame) App.restartCurrentGame();
+    App.toast('Đã khôi phục toàn bộ ảnh 3D Chibi mặc định!');
+  },
+  processUpload(file, key, removeWhiteBg) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = async () => {
+        const maxDim = 420;
+        let w = img.width, h = img.height;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        w = Math.round(w * scale); h = Math.round(h * scale);
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        if (removeWhiteBg) {
+          this.removeOuterWhite(ctx, w, h);
+        }
+        const url = cv.toDataURL('image/png');
+        await this.set(key, url);
+        App.renderMenuLogos();
+        App.renderSpriteSlots();
+        if (App.activeGame) App.restartCurrentGame();
+        App.toast('Đã lưu ảnh 3D cho mục "' + (SPRITE_SLOTS.find(s=>s.key===key)?.label || key) + '"!');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  },
+  // Edge-connected flood fill to remove pure white outer background while preserving white shirts/teeth inside
+  removeOuterWhite(ctx, w, h) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let head = 0, tail = 0;
+    const isNearWhite = i => {
+      const a = d[i + 3];
+      if (a < 20) return true;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      return r > 232 && g > 232 && b > 232;
+    };
+    const push = (x, y) => {
+      const idx = y * w + x;
+      if (visited[idx]) return;
+      if (isNearWhite(idx * 4)) {
+        visited[idx] = 1;
+        queue[tail++] = idx;
+      }
+    };
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (head < tail) {
+      const idx = queue[head++];
+      d[idx * 4 + 3] = 0;
+      const x = idx % w, y = (idx / w) | 0;
+      if (x > 0) push(x - 1, y);
+      if (x < w - 1) push(x + 1, y);
+      if (y > 0) push(x, y - 1);
+      if (y < h - 1) push(x, y + 1);
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+};
+
+/* =====================================================================
+   2. RICH MULTI-LAYERED CHIBI SVG ART LIBRARY
+   ===================================================================== */
+const Art = {
+  // Returns <img> if custom 3D PNG is uploaded, else fallback SVG string
+  fisher(expr = 'idle') {
+    const custom = Sprites.get('fisher');
+    if (custom) return `<img src="${custom}" class="sprite-img" alt="Bé câu cá">`;
+    const mouth = expr === 'happy'
+      ? `<path d="M97 91 Q107 104 117 91 Z" fill="#e11d48" stroke="#5b2c20" stroke-width="2" stroke-linejoin="round"/><ellipse cx="107" cy="96" rx="5.5" ry="3.2" fill="#fda4af"/>`
+      : expr === 'surprised'
+        ? `<ellipse cx="107" cy="94" rx="6.5" ry="8.5" fill="#e11d48" stroke="#5b2c20" stroke-width="2.2"/><ellipse cx="107" cy="98" rx="4" ry="2.5" fill="#fda4af"/>`
+        : `<path d="M98 92 Q107 100 116 92" fill="none" stroke="#5b2c20" stroke-width="2.8" stroke-linecap="round"/>`;
+    const eyes = expr === 'surprised'
+      ? `<g><circle cx="94" cy="79" r="7.5" fill="#fff" stroke="#3b1d12" stroke-width="2"/><circle cx="94" cy="79" r="3.2" fill="#2d160c"/><circle cx="95.5" cy="77" r="1.4" fill="#fff"/></g>
+         <g><circle cx="120" cy="79" r="7.5" fill="#fff" stroke="#3b1d12" stroke-width="2"/><circle cx="120" cy="79" r="3.2" fill="#2d160c"/><circle cx="121.5" cy="77" r="1.4" fill="#fff"/></g>`
+      : expr === 'happy'
+        ? `<path d="M87 80 Q94 72 101 80" fill="none" stroke="#3b1d12" stroke-width="3.4" stroke-linecap="round"/>
+           <path d="M113 80 Q120 72 127 80" fill="none" stroke="#3b1d12" stroke-width="3.4" stroke-linecap="round"/>`
+        : `<g class="eye-blink"><ellipse cx="94" cy="79" rx="6.2" ry="7" fill="#3b1d12"/><circle cx="96" cy="76" r="2.6" fill="#fff"/><circle cx="92" cy="82" r="1.2" fill="#fff"/></g>
+           <g class="eye-blink"><ellipse cx="120" cy="79" rx="6.2" ry="7" fill="#3b1d12"/><circle cx="122" cy="76" r="2.6" fill="#fff"/><circle cx="118" cy="82" r="1.2" fill="#fff"/></g>`;
+    return `<svg viewBox="0 0 230 195" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="boatGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c97b3b"/><stop offset="100%" stop-color="#7c3e16"/></linearGradient>
+        <linearGradient id="hatGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#eab308"/></linearGradient>
+        <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe5cc"/><stop offset="100%" stop-color="#f6c199"/></linearGradient>
+        <linearGradient id="overalls" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>
+      </defs>
+      <!-- Fishing rod -->
+      <path d="M126 118 Q175 68 216 58" fill="none" stroke="#92400e" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M126 118 Q175 68 216 58" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="142" cy="108" r="7" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+      <!-- Fisherman Body -->
+      <rect x="85" y="102" width="44" height="40" rx="14" fill="#fff7ed" stroke="#5b2c20" stroke-width="2.5"/>
+      <path d="M87 110 H127 L129 144 H85 Z" fill="url(#overalls)" stroke="#1e3a5f" stroke-width="2.5"/>
+      <rect x="93" y="103" width="8" height="14" rx="3" fill="#0284c7" stroke="#1e3a5f" stroke-width="2"/>
+      <rect x="113" y="103" width="8" height="14" rx="3" fill="#0284c7" stroke="#1e3a5f" stroke-width="2"/>
+      <circle cx="97" cy="117" r="2.8" fill="#fde047"/>
+      <circle cx="117" cy="117" r="2.8" fill="#fde047"/>
+      <!-- Arms -->
+      <path d="M122 108 Q134 114 140 116" fill="none" stroke="url(#skinGrad)" stroke-width="11" stroke-linecap="round"/>
+      <path d="M122 108 Q134 114 140 116" fill="none" stroke="#5b2c20" stroke-width="2" stroke-linecap="round" opacity="0.2"/>
+      <circle cx="140" cy="116" r="6.5" fill="url(#skinGrad)" stroke="#5b2c20" stroke-width="2"/>
+      <!-- Head -->
+      <ellipse cx="107" cy="78" rx="32" ry="29" fill="url(#skinGrad)" stroke="#5b2c20" stroke-width="2.8"/>
+      <!-- Hair -->
+      <path d="M76 72 C75 48 139 48 138 72 Q126 60 116 66 Q104 54 92 66 Q82 60 76 72 Z" fill="#5c3317" stroke="#3b1d12" stroke-width="2.2"/>
+      <!-- Blush -->
+      <ellipse cx="85" cy="88" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.55"/>
+      <ellipse cx="129" cy="88" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.55"/>
+      ${eyes}
+      ${mouth}
+      <!-- Straw Hat -->
+      <ellipse cx="107" cy="54" rx="48" ry="13" fill="url(#hatGrad)" stroke="#92400e" stroke-width="2.8"/>
+      <path d="M75 52 C77 20 137 20 139 52 Z" fill="url(#hatGrad)" stroke="#92400e" stroke-width="2.8"/>
+      <path d="M77 45 Q107 52 137 45 L138 51 Q107 58 76 51 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+      <ellipse cx="96" cy="33" rx="10" ry="4" fill="#fef9c3" opacity="0.65" transform="rotate(-18 96 33)"/>
+      <!-- Wooden Boat -->
+      <path d="M22 138 Q115 148 206 132 L185 178 Q115 190 42 178 Z" fill="url(#boatGrad)" stroke="#4d240b" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M28 148 Q115 158 199 143" fill="none" stroke="#ea9e54" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M36 164 Q115 174 191 160" fill="none" stroke="#5e2d0d" stroke-width="2.5" opacity="0.55"/>
+      <!-- Oar & tackle box -->
+      <rect x="148" y="128" width="24" height="14" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+      <path d="M36 136 L68 156" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="32" cy="133" rx="11" ry="5.5" fill="#d97706" stroke="#78350f" stroke-width="2" transform="rotate(28 32 133)"/>
+    </svg>`;
+  },
+
+  fish(palette = 0, expr = 'idle') {
+    const custom = Sprites.get('fish');
+    if (custom && palette === 0) return `<img src="${custom}" class="sprite-img" alt="Cá vàng">`;
+    const cols = [
+      ['#fb923c', '#facc15', '#ea580c', '#fed7aa'],
+      ['#38bdf8', '#a5f3fc', '#0284c7', '#e0f2fe'],
+      ['#f472b6', '#fbcfe8', '#db2777', '#fce7f3'],
+      ['#a78bfa', '#ddd6fe', '#6d28d9', '#ede9fe'],
+      ['#4ade80', '#fde047', '#16a34a', '#fef08a']
+    ][palette % 5];
+    const gid = `fg_${palette}`;
+    const eye = expr === 'happy'
+      ? `<path d="M30 43 Q37 35 44 43" fill="none" stroke="#1e1b4b" stroke-width="3.2" stroke-linecap="round"/>`
+      : `<ellipse cx="38" cy="43" rx="8.5" ry="9.5" fill="#fff" stroke="#1e1b4b" stroke-width="2"/>
+         <circle cx="36" cy="43" r="5" fill="#1e1b4b"/><circle cx="38" cy="40" r="2.2" fill="#fff"/>`;
+    return `<svg viewBox="0 0 130 92" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${cols[1]}"/><stop offset="55%" stop-color="${cols[0]}"/><stop offset="100%" stop-color="${cols[2]}"/></linearGradient>
+      </defs>
+      <!-- Tail -->
+      <path d="M90 46 Q116 14 125 22 Q116 46 125 70 Q116 78 90 46 Z" fill="${cols[0]}" stroke="${cols[2]}" stroke-width="2.5" stroke-linejoin="round"/>
+      <!-- Top & bottom fins -->
+      <path d="M48 22 Q68 2 88 24 Z" fill="${cols[3]}" stroke="${cols[2]}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M52 72 Q68 88 80 68 Z" fill="${cols[3]}" stroke="${cols[2]}" stroke-width="2.2"/>
+      <!-- Body -->
+      <ellipse cx="57" cy="47" rx="42" ry="30" fill="url(#${gid})" stroke="${cols[2]}" stroke-width="3"/>
+      <!-- Gloss highlight -->
+      <ellipse cx="50" cy="30" rx="22" ry="7" fill="#fff" opacity="0.38" transform="rotate(-12 50 30)"/>
+      <!-- Cute Stripes -->
+      <path d="M62 20 Q56 47 62 74" fill="none" stroke="${cols[3]}" stroke-width="5.5" stroke-linecap="round" opacity="0.72"/>
+      <path d="M77 26 Q72 47 77 68" fill="none" stroke="${cols[3]}" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+      <!-- Side fin -->
+      <path d="M58 50 Q76 42 78 58 Q66 64 58 50 Z" fill="${cols[3]}" stroke="${cols[2]}" stroke-width="2"/>
+      ${eye}
+      <ellipse cx="44" cy="56" rx="6" ry="3.5" fill="#fb7185" opacity="0.65"/>
+      <path d="M21 53 Q27 60 33 54" fill="none" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`;
+  },
+
+  car(palette = 0) {
+    const custom = Sprites.get('car');
+    if (custom && palette === 0) return `<img src="${custom}" class="sprite-img" alt="Xe đua">`;
+    const schemes = [
+      ['#ef4444','#facc15','#991b1b'],
+      ['#3b82f6','#67e8f9','#1e3a8a'],
+      ['#10b981','#fde047','#065f46'],
+      ['#f43f5e','#fbcfe8','#881337'],
+      ['#a855f7','#fde68a','#581c87'],
+      ['#f97316','#fef08a','#9a3412'],
+      ['#06b6d4','#a7f3d0','#155e75'],
+      ['#eab308','#ffffff','#854d0e']
+    ];
+    const [c1, c2, dark] = schemes[palette % schemes.length];
+    return `<svg viewBox="0 0 130 92" xmlns="http://www.w3.org/2000/svg">
+      <!-- Spoiler -->
+      <path d="M12 46 L18 28 L34 32 L26 48 Z" fill="${c2}" stroke="${dark}" stroke-width="2.5" stroke-linejoin="round"/>
+      <!-- Driver Head & Helmet -->
+      <circle cx="62" cy="30" r="18" fill="${c1}" stroke="${dark}" stroke-width="2.5"/>
+      <path d="M62 12 C74 12 80 22 79 34 L62 34 Z" fill="#ffe5cc" stroke="#5b2c20" stroke-width="1.8"/>
+      <circle cx="72" cy="26" r="2.6" fill="#1e1b4b"/><circle cx="73" cy="25" r="1" fill="#fff"/>
+      <path d="M70 33 Q74 36 77 32" fill="none" stroke="#991b1b" stroke-width="2" stroke-linecap="round"/>
+      <!-- Goggles -->
+      <rect x="52" y="14" width="24" height="10" rx="5" fill="#475569" stroke="#1e293b" stroke-width="1.8"/>
+      <circle cx="60" cy="19" r="3.6" fill="#7dd3fc"/><circle cx="70" cy="19" r="3.6" fill="#7dd3fc"/>
+      <!-- Car Body -->
+      <path d="M14 50 Q26 40 50 42 L82 40 Q114 42 120 56 Q122 68 112 70 H20 Q10 68 14 50 Z" fill="${c1}" stroke="${dark}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M36 56 Q72 52 108 58" fill="none" stroke="${c2}" stroke-width="6" stroke-linecap="round"/>
+      <!-- Windshield -->
+      <path d="M81 40 L90 28 L98 42 Z" fill="rgba(224,242,254,0.85)" stroke="${dark}" stroke-width="2"/>
+      <!-- Exhaust -->
+      <rect x="5" y="57" width="12" height="7" rx="3" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+      <!-- Headlight -->
+      <ellipse cx="116" cy="54" rx="4.5" ry="6" fill="#fef08a" stroke="${dark}" stroke-width="1.5"/>
+      <!-- Number badge -->
+      <circle cx="58" cy="58" r="9.5" fill="#fff" stroke="${dark}" stroke-width="2"/>
+      <text x="58" y="62.5" text-anchor="middle" font-size="11" font-weight="900" fill="${dark}">${(palette % 8) + 1}</text>
+      <!-- Wheels -->
+      <circle cx="34" cy="70" r="14" fill="#1f2937" stroke="#000" stroke-width="2.5"/>
+      <circle cx="34" cy="70" r="7.5" fill="${c2}" stroke="${dark}" stroke-width="1.8"/>
+      <circle cx="34" cy="70" r="2.6" fill="#fff"/>
+      <circle cx="96" cy="70" r="14" fill="#1f2937" stroke="#000" stroke-width="2.5"/>
+      <circle cx="96" cy="70" r="7.5" fill="${c2}" stroke="${dark}" stroke-width="1.8"/>
+      <circle cx="96" cy="70" r="2.6" fill="#fff"/>
+    </svg>`;
+  },
+
+  ufo() {
+    const custom = Sprites.get('ufo');
+    if (custom) return `<img src="${custom}" class="sprite-img" alt="Đĩa bay UFO">`;
+    return `<svg viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="ufoHull" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c084fc"/><stop offset="50%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#4c1d95"/></linearGradient>
+        <linearGradient id="ufoDome" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.9"/><stop offset="100%" stop-color="#22d3ee" stop-opacity="0.45"/></linearGradient>
+      </defs>
+      <!-- Antennas -->
+      <line x1="68" y1="54" x2="54" y2="32" stroke="#581c87" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="54" cy="30" r="6" fill="#f472b6"/>
+      <line x1="152" y1="54" x2="166" y2="32" stroke="#581c87" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="166" cy="30" r="6" fill="#34d399"/>
+      <!-- Glass dome -->
+      <path d="M56 70 C58 14 162 14 164 70 Z" fill="url(#ufoDome)" stroke="#67e8f9" stroke-width="3"/>
+      <ellipse cx="92" cy="36" rx="18" ry="8" fill="#fff" opacity="0.55" transform="rotate(-18 92 36)"/>
+      <!-- Inner tiny cockpit -->
+      <ellipse cx="110" cy="67" rx="34" ry="8" fill="#1e293b"/>
+      <circle cx="96" cy="64" r="3" fill="#4ade80"/><circle cx="110" cy="64" r="3" fill="#facc15"/><circle cx="124" cy="64" r="3" fill="#f472b6"/>
+      <!-- Under pod -->
+      <ellipse cx="110" cy="96" rx="48" ry="18" fill="#2dd4bf" stroke="#0f766e" stroke-width="3"/>
+      <ellipse cx="110" cy="106" rx="22" ry="7" fill="#cffafe"/>
+      <!-- Saucer Body -->
+      <ellipse cx="110" cy="78" rx="98" ry="26" fill="url(#ufoHull)" stroke="#3b0764" stroke-width="3.5"/>
+      <ellipse cx="110" cy="70" rx="84" ry="15" fill="#2dd4bf" opacity="0.55"/>
+      <!-- Glowing rim bulbs -->
+      <circle cx="34" cy="80" r="7" fill="#fde047" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="62" cy="90" r="7" fill="#f472b6" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="94" cy="95" r="7" fill="#67e8f9" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="126" cy="95" r="7" fill="#4ade80" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="158" cy="90" r="7" fill="#fde047" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="186" cy="80" r="7" fill="#f472b6" stroke="#fff" stroke-width="1.5"/>
+    </svg>`;
+  },
+
+  student(idx = 0) {
+    const custom = Sprites.get('student');
+    if (custom) return `<img src="${custom}" class="sprite-img" alt="Học sinh">`;
+    const hairs = ['#2d1b12','#4a2c18','#1f2937','#5c3317','#3b1d12'];
+    const packs = ['#38bdf8','#f472b6','#34d399','#fbbf24','#a78bfa'];
+    const bottoms = ['#1e3a8a','#1d4ed8','#334155','#312e81'];
+    const h = hairs[idx % hairs.length];
+    const p = packs[idx % packs.length];
+    const b = bottoms[idx % bottoms.length];
+    const isGirl = idx % 2 === 1;
+    return `<svg viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg">
+      <!-- Backpack -->
+      <rect x="14" y="47" width="52" height="30" rx="10" fill="${p}" stroke="#1e293b" stroke-width="2"/>
+      <!-- Legs & Shoes -->
+      <rect x="27" y="75" width="9" height="15" rx="4" fill="#ffe0c2" stroke="#5b2c20" stroke-width="1.8"/>
+      <rect x="44" y="75" width="9" height="15" rx="4" fill="#ffe0c2" stroke="#5b2c20" stroke-width="1.8"/>
+      <ellipse cx="31" cy="92" rx="8" ry="4.5" fill="#facc15" stroke="#713f12" stroke-width="1.8"/>
+      <ellipse cx="49" cy="92" rx="8" ry="4.5" fill="#facc15" stroke="#713f12" stroke-width="1.8"/>
+      <!-- Shorts/Skirt -->
+      ${isGirl
+        ? `<path d="M22 68 H58 L62 81 H18 Z" fill="${b}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>`
+        : `<rect x="22" y="68" width="36" height="13" rx="4" fill="${b}" stroke="#0f172a" stroke-width="2"/>`}
+      <!-- White shirt -->
+      <rect x="21" y="47" width="38" height="24" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+      <!-- Red scarf (Khăn quàng đỏ) -->
+      <path d="M31 48 L49 48 L42 62 L38 62 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M38 52 L32 68 L39 63 L46 68 L42 52 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- Waving arms -->
+      <path d="M22 52 Q12 48 10 38" fill="none" stroke="#ffe0c2" stroke-width="7" stroke-linecap="round"/>
+      <path d="M58 52 Q68 48 70 38" fill="none" stroke="#ffe0c2" stroke-width="7" stroke-linecap="round"/>
+      <!-- Hair back for girl -->
+      ${isGirl ? `<circle cx="17" cy="27" r="9" fill="${h}"/><circle cx="63" cy="27" r="9" fill="${h}"/>` : ''}
+      <!-- Head -->
+      <ellipse cx="40" cy="29" rx="22" ry="20" fill="#ffe0c2" stroke="#5b2c20" stroke-width="2.2"/>
+      <!-- Hair -->
+      <path d="M18 27 C17 6 63 6 62 27 Q52 17 44 22 Q34 12 24 22 Z" fill="${h}"/>
+      <!-- Eyes -->
+      <g class="eye-blink"><ellipse cx="32" cy="30" rx="4.2" ry="4.8" fill="#2d160c"/><circle cx="33.3" cy="28" r="1.6" fill="#fff"/></g>
+      <g class="eye-blink"><ellipse cx="48" cy="30" rx="4.2" ry="4.8" fill="#2d160c"/><circle cx="49.3" cy="28" r="1.6" fill="#fff"/></g>
+      <!-- Blush & smile -->
+      <ellipse cx="26" cy="36" rx="4.2" ry="2.2" fill="#fb7185" opacity="0.55"/>
+      <ellipse cx="54" cy="36" rx="4.2" ry="2.2" fill="#fb7185" opacity="0.55"/>
+      <path d="M35 37 Q40 43 45 37" fill="none" stroke="#9f1239" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`;
+  },
+
+  teacher() {
+    const custom = Sprites.get('teacher');
+    if (custom) return `<img src="${custom}" class="sprite-img" alt="Cô giáo cầm đũa phép">`;
+    return `<svg viewBox="0 0 180 230" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="aodai" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbcfe8"/><stop offset="100%" stop-color="#f472b6"/></linearGradient>
+      </defs>
+      <!-- Hair bun -->
+      <circle cx="90" cy="68" r="24" fill="#271610"/>
+      <!-- Pants -->
+      <rect x="64" y="185" width="22" height="32" rx="8" fill="#fffbeb" stroke="#9d174d" stroke-width="2"/>
+      <rect x="94" y="185" width="22" height="32" rx="8" fill="#fffbeb" stroke="#9d174d" stroke-width="2"/>
+      <ellipse cx="75" cy="218" rx="14" ry="6" fill="#fde68a" stroke="#92400e" stroke-width="2"/>
+      <ellipse cx="105" cy="218" rx="14" ry="6" fill="#fde68a" stroke="#92400e" stroke-width="2"/>
+      <!-- Ao dai -->
+      <path d="M62 96 H118 L128 196 H52 Z" fill="url(#aodai)" stroke="#9d174d" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M74 96 Q90 108 106 96" fill="none" stroke="#be185d" stroke-width="2.2"/>
+      <rect x="78" y="88" width="24" height="10" rx="4" fill="#f9a8d4" stroke="#9d174d" stroke-width="2"/>
+      <!-- Left Arm -->
+      <path d="M62 104 Q44 128 38 148" fill="none" stroke="#f9a8d4" stroke-width="15" stroke-linecap="round"/>
+      <circle cx="38" cy="148" r="8" fill="#ffe5cc" stroke="#5b2c20" stroke-width="2"/>
+      <!-- Right Arm holding Magic Wand -->
+      <path d="M118 104 Q142 96 146 78" fill="none" stroke="#f9a8d4" stroke-width="15" stroke-linecap="round"/>
+      <!-- Magic Wand -->
+      <line x1="146" y1="84" x2="162" y2="26" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+      <polygon points="164,6 168,18 180,19 170,27 173,39 162,32 151,38 155,26 145,18 157,17" fill="#fde047" stroke="#d97706" stroke-width="2"/>
+      <circle cx="146" cy="78" r="8" fill="#ffe5cc" stroke="#5b2c20" stroke-width="2"/>
+      <!-- Head -->
+      <ellipse cx="90" cy="60" rx="34" ry="31" fill="#ffe5cc" stroke="#5b2c20" stroke-width="2.5"/>
+      <!-- Hair front -->
+      <path d="M56 58 C54 22 126 22 124 58 Q106 38 90 48 Q74 38 56 58 Z" fill="#271610"/>
+      <!-- Eyes -->
+      <g class="eye-blink"><ellipse cx="77" cy="61" rx="6.2" ry="7" fill="#2d160c"/><circle cx="79" cy="58" r="2.5" fill="#fff"/></g>
+      <g class="eye-blink"><ellipse cx="103" cy="61" rx="6.2" ry="7" fill="#2d160c"/><circle cx="105" cy="58" r="2.5" fill="#fff"/></g>
+      <ellipse cx="67" cy="70" rx="6.5" ry="3.5" fill="#fb7185" opacity="0.55"/>
+      <ellipse cx="113" cy="70" rx="6.5" ry="3.5" fill="#fb7185" opacity="0.55"/>
+      <path d="M80 73 Q90 83 100 73" fill="none" stroke="#be123c" stroke-width="3" stroke-linecap="round"/>
+      <!-- Sparkles around wand -->
+      <text x="132" y="24" font-size="16">✨</text>
+    </svg>`;
+  },
+
+  hat() {
+    const custom = Sprites.get('hat');
+    if (custom) return `<img src="${custom}" class="sprite-img" alt="Mũ ảo thuật">`;
+    return `<svg viewBox="0 0 180 160" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="hatBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7e22ce"/><stop offset="55%" stop-color="#581c87"/><stop offset="100%" stop-color="#2e1065"/></linearGradient>
+        <linearGradient id="hatBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fbbf24"/><stop offset="50%" stop-color="#fef08a"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+      </defs>
+      <!-- Top Hat Crown -->
+      <path d="M40 120 L30 34 C30 16 150 16 150 34 L140 120 Z" fill="url(#hatBody)" stroke="#1e0a3c" stroke-width="3.5"/>
+      <!-- Top Rim -->
+      <ellipse cx="90" cy="34" rx="60" ry="15" fill="#6b21a8" stroke="#1e0a3c" stroke-width="3"/>
+      <ellipse cx="90" cy="34" rx="48" ry="10" fill="#1e0a3c" opacity="0.72"/>
+      <!-- Gold band -->
+      <path d="M38 96 Q90 112 142 96 L140 118 Q90 134 40 118 Z" fill="url(#hatBand)" stroke="#92400e" stroke-width="2.5"/>
+      <!-- Buckle -->
+      <rect x="78" y="102" width="24" height="20" rx="5" fill="#fef08a" stroke="#92400e" stroke-width="3"/>
+      <rect x="84" y="107" width="12" height="10" rx="2" fill="#581c87"/>
+      <!-- Brim -->
+      <ellipse cx="90" cy="126" rx="82" ry="22" fill="url(#hatBody)" stroke="#1e0a3c" stroke-width="3.5"/>
+      <path d="M18 124 Q90 152 162 124" fill="none" stroke="#c084fc" stroke-width="3" opacity="0.5"/>
+      <text x="148" y="64" font-size="22">⭐</text>
+      <text x="16" y="78" font-size="18">✨</text>
+    </svg>`;
+  },
+
+  bag(palette = 0) {
+    const custom = Sprites.get('bag');
+    if (custom && palette === 0) return `<img src="${custom}" class="sprite-img" alt="Túi mù pastel">`;
+    const sets = [
+      ['#fbcfe8','#a7f3d0','#f472b6','#be185d'],
+      ['#ddd6fe','#fde68a','#a78bfa','#6d28d9'],
+      ['#bae6fd','#fbcfe8','#38bdf8','#0369a1'],
+      ['#fef08a','#bbf7d0','#facc15','#b45309'],
+      ['#fed7aa','#fbcfe8','#fb923c','#c2410c'],
+      ['#99f6e4','#e9d5ff','#2dd4bf','#0f766e']
+    ];
+    const [c1, c2, c3, dark] = sets[palette % sets.length];
+    const gid = `bg_${palette}`;
+    return `<svg viewBox="0 0 130 164" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="55%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/></linearGradient>
+      </defs>
+      <!-- Zigzag top & bottom foil pouch -->
+      <path d="M18 18 L24 10 L30 18 L36 10 L42 18 L48 10 L54 18 L60 10 L66 18 L72 10 L78 18 L84 10 L90 18 L96 10 L102 18 L108 10 L114 18 L110 34 Q118 82 110 130 L114 146 L108 154 L102 146 L96 154 L90 146 L84 154 L78 146 L72 154 L66 146 L60 154 L54 146 L48 154 L42 146 L36 154 L30 146 L24 154 L18 146 L22 130 Q14 82 22 34 Z"
+        fill="url(#${gid})" stroke="${dark}" stroke-width="3" stroke-linejoin="round"/>
+      <!-- Crimped lines -->
+      <line x1="22" y1="30" x2="108" y2="30" stroke="${dark}" stroke-width="2" stroke-dasharray="5 3" opacity="0.5"/>
+      <line x1="22" y1="134" x2="108" y2="134" stroke="${dark}" stroke-width="2" stroke-dasharray="5 3" opacity="0.5"/>
+      <!-- Holographic gloss sweep -->
+      <path d="M30 42 L58 42 L40 124 L24 124 Z" fill="#fff" opacity="0.32"/>
+      <!-- Gold Mystery Emblem -->
+      <circle cx="66" cy="78" r="24" fill="rgba(255,255,255,0.65)" stroke="#f59e0b" stroke-width="3"/>
+      <text x="66" y="90" text-anchor="middle" font-size="34" font-weight="900" fill="#d97706">?</text>
+      <text x="34" y="54" font-size="14">✨</text>
+      <text x="86" y="114" font-size="14">⭐</text>
+    </svg>`;
+  },
+
+  // 6 Cute Collectible Dolls for Magic Hat & 6 BabyThree plushies for Blind Bag
+  babythree(idx = 0, useCustomFirst = true) {
+    const custom = Sprites.get('babythree');
+    if (custom && useCustomFirst && idx === 0) return `<img src="${custom}" class="sprite-img" alt="BabyThree Thỏ Hồng">`;
+    const list = [
+      { name: 'Thỏ Hồng Ngọt Ngào', fur: '#fbcfe8', ear: '#f472b6', bow: '#6ee7b7', extra: '' },
+      { name: 'Gấu Mật Ong',        fur: '#fde68a', ear: '#f59e0b', bow: '#38bdf8', extra: '' },
+      { name: 'Mèo Kem Lavender',   fur: '#e9d5ff', ear: '#a855f7', bow: '#fb7185', extra: '' },
+      { name: 'Ếch Cốm Vương Miện', fur: '#bbf7d0', ear: '#22c55e', bow: '#facc15', extra: '<polygon points="62,14 70,24 78,10 86,24 94,14 91,28 65,28" fill="#facc15" stroke="#b45309" stroke-width="2"/>' },
+      { name: 'Cún Bông Bầu Trời',  fur: '#bae6fd', ear: '#0284c7', bow: '#f472b6', extra: '<polygon points="62,12 70,24 78,8 86,24 94,12 91,27 65,27" fill="#fde047" stroke="#d97706" stroke-width="2"/>' },
+      { name: 'SECRET Cầu Vồng ✨', fur: '#fef08a', ear: '#f472b6', bow: '#38bdf8', extra: '<polygon points="56,16 68,26 78,6 88,26 100,16 95,32 61,32" fill="#facc15" stroke="#fff" stroke-width="2.5"/><circle cx="78" cy="78" r="70" fill="none" stroke="#f472b6" stroke-width="4" stroke-dasharray="10 6" opacity="0.6"/>' }
+    ];
+    const b = list[idx % list.length];
+    return `<svg viewBox="0 0 156 156" xmlns="http://www.w3.org/2000/svg">
+      <!-- Floppy Plush Ears -->
+      <ellipse cx="38" cy="64" rx="18" ry="38" fill="${b.fur}" stroke="${b.ear}" stroke-width="3" transform="rotate(24 38 64)"/>
+      <ellipse cx="118" cy="64" rx="18" ry="38" fill="${b.fur}" stroke="${b.ear}" stroke-width="3" transform="rotate(-24 118 64)"/>
+      <ellipse cx="38" cy="66" rx="8" ry="22" fill="${b.ear}" opacity="0.4" transform="rotate(24 38 66)"/>
+      <ellipse cx="118" cy="66" rx="8" ry="22" fill="${b.ear}" opacity="0.4" transform="rotate(-24 118 66)"/>
+      <!-- Plush Body -->
+      <ellipse cx="78" cy="118" rx="34" ry="28" fill="${b.fur}" stroke="${b.ear}" stroke-width="3"/>
+      <ellipse cx="64" cy="142" rx="12" ry="8" fill="${b.fur}" stroke="${b.ear}" stroke-width="2.5"/>
+      <ellipse cx="92" cy="142" rx="12" ry="8" fill="${b.fur}" stroke="${b.ear}" stroke-width="2.5"/>
+      <!-- Satin Bow -->
+      <path d="M78 100 L56 90 Q52 106 60 112 Z" fill="${b.bow}" stroke="#0f766e" stroke-width="1.8"/>
+      <path d="M78 100 L100 90 Q104 106 96 112 Z" fill="${b.bow}" stroke="#0f766e" stroke-width="1.8"/>
+      <circle cx="78" cy="100" r="7" fill="${b.bow}" stroke="#0f766e" stroke-width="1.8"/>
+      <!-- Plush Hood Head -->
+      <circle cx="78" cy="64" r="42" fill="${b.fur}" stroke="${b.ear}" stroke-width="3.2"/>
+      <!-- Vinyl Face -->
+      <ellipse cx="78" cy="68" rx="30" ry="25" fill="#fff1e6" stroke="${b.ear}" stroke-width="2"/>
+      <!-- Big Glossy Starry Eyes -->
+      <g class="eye-blink">
+        <ellipse cx="64" cy="66" rx="9" ry="10.5" fill="#2d160c"/>
+        <circle cx="67" cy="62" r="3.6" fill="#fff"/><circle cx="61" cy="70" r="1.8" fill="#fde047"/>
+      </g>
+      <g class="eye-blink">
+        <ellipse cx="92" cy="66" rx="9" ry="10.5" fill="#2d160c"/>
+        <circle cx="95" cy="62" r="3.6" fill="#fff"/><circle cx="89" cy="70" r="1.8" fill="#fde047"/>
+      </g>
+      <!-- Blush -->
+      <ellipse cx="54" cy="76" rx="7.5" ry="4.5" fill="#fb7185" opacity="0.62"/>
+      <ellipse cx="102" cy="76" rx="7.5" ry="4.5" fill="#fb7185" opacity="0.62"/>
+      <!-- Sweet Nose & Smile -->
+      <ellipse cx="78" cy="74" rx="4" ry="2.8" fill="#f472b6"/>
+      <path d="M71 79 Q74.5 84 78 79 Q81.5 84 85 79" fill="none" stroke="#9d174d" stroke-width="2.2" stroke-linecap="round"/>
+      ${b.extra}
+    </svg>`;
+  },
+
+  doll(idx = 0) {
+    // Reuses super-cute collectible styling for Magic Hat reward dolls!
+    const titles = ['Búp Bê Thỏ Hồng', 'Búp Bê Gấu Mật', 'Búp Bê Mèo Tím', 'Búp Bê Ếch Cốm', 'Búp Bê Cún Xanh', 'Búp Bê Công Chúa ✨'];
+    return { title: titles[idx % titles.length], svg: this.babythree(idx, idx === 0) };
+  }
+};
+
+/* =====================================================================
+   3. WEB AUDIO SYNTHESIZER (100% OFFLINE BGM + SFX)
+   ===================================================================== */
+const Sound = {
+  ctx: null,
+  bgmOn: true,
+  sfxOn: true,
+  bgmTimer: null,
+  currentTrack: 'menu',
+  step: 0,
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{});
+    return this.ctx;
+  },
+  tone(freq, dur = 0.14, type = 'sine', vol = 0.14, slideTo = null, delay = 0) {
+    if (!this.sfxOn) return;
+    const ctx = this.ensure(); if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  },
+  noise(dur = 0.25, vol = 0.12, filterFreq = 2200) {
+    if (!this.sfxOn) return;
+    const ctx = this.ensure(); if (!ctx) return;
+    const sr = ctx.sampleRate, len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'bandpass'; flt.frequency.value = filterFreq; flt.Q.value = 1.4;
+    const g = ctx.createGain();
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+    src.start(t); src.stop(t + dur);
+  },
+  play(name) {
+    if (!this.sfxOn) return;
+    switch (name) {
+      case 'boop':     this.tone(520, 0.08, 'triangle', 0.11, 740); break;
+      case 'click':    this.tone(660, 0.07, 'sine', 0.12, 880); break;
+      case 'whoosh':   this.noise(0.28, 0.09, 900); this.tone(420, 0.22, 'sine', 0.06, 180); break;
+      case 'splash':   this.noise(0.32, 0.14, 1400); this.tone(240, 0.18, 'sine', 0.09, 90); break;
+      case 'bite':     this.tone(680, 0.1, 'triangle', 0.16, 480); this.tone(860, 0.12, 'triangle', 0.14, 1020, 0.1); break;
+      case 'beep':     this.tone(720, 0.12, 'square', 0.07); break;
+      case 'go':       this.tone(1040, 0.32, 'triangle', 0.16, 1320); break;
+      case 'turbo':    this.tone(300, 0.3, 'sawtooth', 0.09, 980); this.noise(0.25, 0.07, 1800); break;
+      case 'skid':     this.tone(520, 0.25, 'sawtooth', 0.08, 170); break;
+      case 'radar':    this.tone(880, 0.07, 'sine', 0.09, 1180); break;
+      case 'beam':     this.tone(260, 0.65, 'sine', 0.1, 620); this.tone(265, 0.65, 'triangle', 0.06, 635); break;
+      case 'swirl':    for (let i=0;i<6;i++) this.tone(360 + i*110, 0.12, 'sine', 0.08, 520 + i*120, i*0.08); break;
+      case 'wandTap':  this.tone(1280, 0.18, 'triangle', 0.16, 1880); this.tone(1620, 0.2, 'sine', 0.12, 2240, 0.16); break;
+      case 'poof':     this.noise(0.22, 0.11, 700); this.tone(360, 0.2, 'sine', 0.09, 140); break;
+      case 'rip':      this.noise(0.45, 0.17, 2900); this.tone(420, 0.08, 'triangle', 0.08, 120, 0.35); break;
+      case 'correct':
+        this.tone(523, 0.12, 'triangle', 0.16, null, 0);
+        this.tone(659, 0.12, 'triangle', 0.16, null, 0.09);
+        this.tone(784, 0.16, 'triangle', 0.18, null, 0.18);
+        this.tone(1046, 0.34, 'triangle', 0.2, null, 0.28);
+        break;
+      case 'wrong':
+        this.tone(360, 0.18, 'sawtooth', 0.09, 260, 0);
+        this.tone(280, 0.28, 'sawtooth', 0.09, 175, 0.16);
+        break;
+      case 'secret':
+        [523,659,784,1046,1318,1568].forEach((f,i)=>this.tone(f, 0.28, 'triangle', 0.16, null, i*0.08));
+        break;
+    }
+  },
+  tracks: {
+    menu:     [523, 659, 784, 659, 587, 698, 880, 698],
+    fishing:  [392, 494, 587, 784, 659, 587, 494, 523],
+    racing:   [523, 523, 659, 784, 784, 659, 880, 1046],
+    ufo:      [440, 523, 622, 523, 392, 466, 587, 466],
+    magic:    [523, 622, 784, 932, 784, 659, 587, 784],
+    blindbag: [659, 784, 880, 1046, 880, 784, 659, 784]
+  },
+  setTrack(t) {
+    this.currentTrack = t;
+    this.step = 0;
+  },
+  startBGM() {
+    if (this.bgmTimer) return;
+    this.bgmTimer = setInterval(() => {
+      if (!this.bgmOn || !this.ctx || this.ctx.state !== 'running') return;
+      const notes = this.tracks[this.currentTrack] || this.tracks.menu;
+      const f = notes[this.step % notes.length];
+      this.step++;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = this.currentTrack === 'racing' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.036, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.36);
+    }, 390);
+  }
+};
+
+/* =====================================================================
+   4. CANVAS 2D PARTICLE FX ENGINE (FIREWORKS, CONFETTI, POPUPS)
+   ===================================================================== */
+const FX = {
+  cv: null, ctx: null, particles: [], texts: [], raf: null,
+  init() {
+    this.cv = document.getElementById('fx-canvas');
+    this.ctx = this.cv.getContext('2d');
+    const resize = () => { this.cv.width = window.innerWidth; this.cv.height = window.innerHeight; };
+    resize(); window.addEventListener('resize', resize);
+    const loop = () => { this.update(); this.raf = requestAnimationFrame(loop); };
+    loop();
+  },
+  burst(x, y, count = 42, colors = ['#facc15','#f472b6','#38bdf8','#4ade80','#c084fc','#fb923c']) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 2.6 + Math.random() * 7.8;
+      this.particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.2,
+        size: 5 + Math.random() * 7, color: colors[(Math.random() * colors.length) | 0],
+        life: 1, decay: 0.012 + Math.random() * 0.014, rot: Math.random() * 6.28,
+        vrot: (Math.random() - 0.5) * 0.25, shape: Math.random() > 0.4 ? 'rect' : 'circle', grav: 0.16
+      });
+    }
+  },
+  confetti() {
+    const w = this.cv.width;
+    this.burst(w * 0.2, this.cv.height * 0.35, 38);
+    this.burst(w * 0.8, this.cv.height * 0.35, 38);
+    this.burst(w * 0.5, this.cv.height * 0.25, 48);
+  },
+  fireworks() {
+    const w = this.cv.width, h = this.cv.height;
+    [0.25, 0.5, 0.75].forEach((rx, i) => {
+      setTimeout(() => this.burst(w * rx, h * (0.2 + Math.random() * 0.22), 54), i * 240);
+    });
+  },
+  floatText(x, y, text, color = '#fde047') {
+    this.texts.push({ x, y, text, color, life: 1 });
+  },
+  splash(x, y) {
+    this.burst(x, y, 22, ['#e0f2fe','#7dd3fc','#38bdf8','#ffffff']);
+  },
+  update() {
+    const ctx = this.ctx, w = this.cv.width, h = this.cv.height;
+    ctx.clearRect(0, 0, w, h);
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.rot += p.vrot; p.life -= p.decay;
+      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = p.life; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'rect') ctx.fillRect(-p.size/2, -p.size/3, p.size, p.size*0.6);
+      else { ctx.beginPath(); ctx.arc(0, 0, p.size/2, 0, Math.PI*2); ctx.fill(); }
+      ctx.restore();
+    }
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const t = this.texts[i];
+      t.y -= 1.6; t.life -= 0.015;
+      if (t.life <= 0) { this.texts.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = t.life;
+      ctx.font = '900 34px "Nunito", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1e1038'; ctx.lineWidth = 6; ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+  }
+};
+
+/* =====================================================================
+   5. SAMPLE DATA & UTILITIES
+   ===================================================================== */
+const SAMPLE_STUDENTS = [
+  'Minh Anh', 'Gia Bảo', 'Bảo Ngọc', 'Hoàng Nam',
+  'Khánh Vy', 'Tuấn Kiệt', 'Thùy Dương', 'Đức Huy',
+  'Phương Thảo', 'Anh Khoa', 'Ngọc Hân', 'Quốc Khánh',
+  'Hà My', 'Nhật Minh', 'Thanh Trúc', 'Hải Đăng'
+];
+const SAMPLE_QUESTIONS = [
+  { q: 'Thủ đô của nước Việt Nam là thành phố nào?', opts: ['TP. Hồ Chí Minh', 'Đà Nẵng', 'Hà Nội', 'Cần Thơ'], ans: 2 },
+  { q: 'Kết quả của phép tính 7 × 8 là bao nhiêu?', opts: ['54', '56', '64', '48'], ans: 1 },
+  { q: 'Hành tinh nào được mệnh danh là "Hành tinh Đỏ"?', opts: ['Sao Hỏa', 'Sao Kim', 'Sao Mộc', 'Trái Đất'], ans: 0 },
+  { q: 'Con vật nào sau đây sống dưới nước và thở bằng mang?', opts: ['Cá voi', 'Cá vàng', 'Rùa biển', 'Hải cẩu'], ans: 1 },
+  { q: 'Một năm không nhuận có tất cả bao nhiêu ngày?', opts: ['360 ngày', '364 ngày', '365 ngày', '366 ngày'], ans: 2 },
+  { q: 'Trong bảng chữ cái tiếng Việt, chữ cái nào đứng ngay sau chữ "D"?', opts: ['Đ', 'E', 'C', 'Ê'], ans: 0 },
+  { q: 'Quốc kỳ Việt Nam có ngôi sao mấy cánh ở chính giữa?', opts: ['4 cánh', '5 cánh', '6 cánh', '8 cánh'], ans: 1 },
+  { q: 'Mùa nào trong năm thường có Tết Trung thu (rằm tháng Tám)?', opts: ['Mùa xuân', 'Mùa hạ', 'Mùa thu', 'Mùa đông'], ans: 2 }
+];
+const LS_KEY = 'class_arcade_v1_state';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const rand = n => Math.floor(Math.random() * n);
+
+/* =====================================================================
+   6. APP STATE & SCREEN CONTROLLER
+   ===================================================================== */
+const App = {
+  mode: 'call', // 'call' | 'quiz'
+  students: [...SAMPLE_STUDENTS],
+  questions: JSON.parse(JSON.stringify(SAMPLE_QUESTIONS)),
+  calledNames: [],
+  usedQIdx: [],
+  noRepeat: true,
+  timerSec: 15,
+  activeGame: null,
+  activeCleanup: [],
+  scores: {},        // name -> { pts, ok, bad }
+  dolls: [],         // { name, idx, title }
+  babythrees: [],    // { name, idx, title, rarity }
+  ufoCaptives: [],   // [name, ...]
+  qCursor: 0,
+  revealCb: null,
+  toastTimer: null,
+
+  init() {
+    this.loadState();
+    FX.init();
+    this.renderModeIcons();
+    this.renderMenuLogos();
+    this.bindGlobalHUD();
+    this.syncSetupUI();
+    this.showScreen('mode');
+    document.body.addEventListener('pointerdown', () => {
+      Sound.ensure();
+      Sound.startBGM();
+    }, { once: true });
+    window.addEventListener('keydown', e => this.handleKeys(e));
+  },
+
+  loadState() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (Array.isArray(d.students) && d.students.length) this.students = d.students;
+      if (Array.isArray(d.questions) && d.questions.length) this.questions = d.questions;
+      if (typeof d.noRepeat === 'boolean') this.noRepeat = d.noRepeat;
+      if (typeof d.timerSec === 'number') this.timerSec = d.timerSec;
+      if (d.scores) this.scores = d.scores;
+      if (Array.isArray(d.dolls)) this.dolls = d.dolls;
+      if (Array.isArray(d.babythrees)) this.babythrees = d.babythrees;
+      if (Array.isArray(d.calledNames)) this.calledNames = d.calledNames;
+    } catch (e) {}
+  },
+  saveState() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        students: this.students, questions: this.questions,
+        noRepeat: this.noRepeat, timerSec: this.timerSec,
+        scores: this.scores, dolls: this.dolls, babythrees: this.babythrees,
+        calledNames: this.calledNames
+      }));
+    } catch (e) {}
+  },
+  saveSettings() {
+    this.noRepeat = document.getElementById('opt-norepeat').checked;
+    this.saveState();
+    this.updateTopChips();
+  },
+  resetAllSampleData() {
+    if (!confirm('Khôi phục danh sách 16 học sinh mẫu và 8 câu hỏi mẫu?')) return;
+    this.students = [...SAMPLE_STUDENTS];
+    this.questions = JSON.parse(JSON.stringify(SAMPLE_QUESTIONS));
+    this.calledNames = []; this.usedQIdx = []; this.scores = {}; this.dolls = []; this.babythrees = []; this.ufoCaptives = [];
+    this.saveState(); this.syncSetupUI();
+    this.toast('Đã nạp lại toàn bộ dữ liệu mẫu!');
+  },
+  toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  },
+
+  bindGlobalHUD() {
+    const bm = document.getElementById('btn-music');
+    const bs = document.getElementById('btn-sfx');
+    const bf = document.getElementById('btn-fs');
+    bm.onclick = () => {
+      Sound.ensure(); Sound.startBGM();
+      Sound.bgmOn = !Sound.bgmOn;
+      bm.classList.toggle('muted', !Sound.bgmOn);
+      bm.textContent = Sound.bgmOn ? '🎵' : '🔇';
+    };
+    bs.onclick = () => {
+      Sound.sfxOn = !Sound.sfxOn;
+      bs.classList.toggle('muted', !Sound.sfxOn);
+      bs.textContent = Sound.sfxOn ? '🔊' : '🔈';
+      if (Sound.sfxOn) Sound.play('click');
+    };
+    bf.onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{});
+      else document.exitFullscreen?.().catch(()=>{});
+    };
+  },
+
+  renderModeIcons() {
+    document.getElementById('mode-icon-call').innerHTML = Art.student(0);
+    document.getElementById('mode-icon-quiz').innerHTML = Art.babythree(0);
+  },
+
+  renderMenuLogos() {
+    document.getElementById('tile-art-fishing').innerHTML =
+      `<div style="display:flex;align-items:center;gap:4px;height:100%;">${Art.fisher('happy')}<div style="width:76px;">${Art.fish(0,'happy')}</div></div>`;
+    document.getElementById('tile-art-racing').innerHTML = Art.car(0);
+    document.getElementById('tile-art-ufo').innerHTML =
+      `<div style="display:flex;flex-direction:column;align-items:center;height:100%;">${Art.ufo()}</div>`;
+    document.getElementById('tile-art-magic').innerHTML =
+      `<div style="display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%;">${Art.teacher()}<div style="width:82px;margin-left:-14px;">${Art.hat()}</div></div>`;
+    document.getElementById('tile-art-blindbag').innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:center;gap:4px;height:100%;">${Art.bag(0)}<div style="width:90px;margin-left:-24px;">${Art.babythree(0)}</div></div>`;
+  },
+
+  showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    if (name !== 'game') {
+      this.cleanupGame();
+      Sound.setTrack('menu');
+    }
+  },
+
+  chooseMode(mode) {
+    Sound.ensure(); Sound.startBGM(); Sound.play('click');
+    this.mode = mode;
+    this.syncSetupUI();
+    this.showScreen('setup');
+  },
+
+  syncSetupUI() {
+    document.getElementById('student-input').value = this.students.join('\n');
+    document.getElementById('opt-norepeat').checked = this.noRepeat;
+    const isQuiz = this.mode === 'quiz';
+    document.getElementById('setup-mode-chip').textContent = isQuiz ? '❓ Trắc nghiệm vui' : '🎯 Gọi tên học sinh';
+    document.getElementById('quiz-setup-panel').style.display = isQuiz ? '' : 'none';
+    document.getElementById('setup-body').classList.toggle('single-col', !isQuiz);
+    document.querySelectorAll('.timer-pill').forEach(p => {
+      p.classList.toggle('active', Number(p.dataset.sec) === this.timerSec);
+    });
+    this.updateStudentCountUI();
+    this.renderQuestionEditor();
+    document.getElementById('student-input').oninput = () => this.parseStudentsFromBox();
+  },
+
+  parseStudentsFromBox() {
+    const raw = document.getElementById('student-input').value;
+    const arr = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    this.students = arr;
+    this.calledNames = this.calledNames.filter(n => this.students.includes(n));
+    this.saveState();
+    this.updateStudentCountUI();
+  },
+  updateStudentCountUI() {
+    document.getElementById('student-count-badge').textContent = `${this.students.length} học sinh`;
+    document.getElementById('called-status-text').textContent = `Đã gọi: ${this.calledNames.length} / ${this.students.length} học sinh`;
+    this.updateTopChips();
+  },
+  importRosterFile(e) {
+    const file = e.target.files?.[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const txt = String(ev.target.result || '');
+      const names = txt.split(/\r?\n/).map(line => line.split(/[,;\t]/)[0].trim().replace(/^["']|["']$/g,'')).filter(Boolean);
+      if (!names.length) return this.toast('Không tìm thấy tên học sinh trong file.');
+      this.students = names;
+      this.calledNames = [];
+      document.getElementById('student-input').value = names.join('\n');
+      this.saveState(); this.updateStudentCountUI();
+      this.toast(`Đã nhập ${names.length} học sinh!`);
+    };
+    reader.readAsText(file, 'UTF-8');
+    e.target.value = '';
+  },
+  shuffleStudents() {
+    for (let i = this.students.length - 1; i > 0; i--) {
+      const j = rand(i + 1); [this.students[i], this.students[j]] = [this.students[j], this.students[i]];
+    }
+    document.getElementById('student-input').value = this.students.join('\n');
+    this.saveState(); Sound.play('boop');
+    this.toast('Đã xáo trộn thứ tự học sinh!');
+  },
+  loadSampleStudents() {
+    this.students = [...SAMPLE_STUDENTS]; this.calledNames = [];
+    document.getElementById('student-input').value = this.students.join('\n');
+    this.saveState(); this.updateStudentCountUI();
+    this.toast('Đã nạp 16 tên mẫu!');
+  },
+  clearStudents() {
+    this.students = []; this.calledNames = [];
+    document.getElementById('student-input').value = '';
+    this.saveState(); this.updateStudentCountUI();
+  },
+  resetCalledList() {
+    this.calledNames = []; this.saveState(); this.updateStudentCountUI();
+    this.toast('Đã đặt lại lượt gọi — tất cả học sinh sẵn sàng!');
+  },
+
+  setTimerSec(sec) {
+    this.timerSec = sec; this.saveState();
+    document.querySelectorAll('.timer-pill').forEach(p => p.classList.toggle('active', Number(p.dataset.sec) === sec));
+  },
+  renderQuestionEditor() {
+    const wrap = document.getElementById('q-list-editor');
+    document.getElementById('question-count-badge').textContent = `${this.questions.length} câu hỏi`;
+    const letters = ['A','B','C','D'];
+    wrap.innerHTML = this.questions.map((item, qi) => `
+      <div class="q-item">
+        <div class="q-item-top">
+          <span class="q-num">${qi+1}</span>
+          <input class="q-input" value="${esc(item.q)}" placeholder="Nhập nội dung câu hỏi..." onchange="App.updateQ(${qi}, 'q', this.value)">
+          <button class="mini-btn danger" title="Xóa câu" onclick="App.delQ(${qi})">✕</button>
+        </div>
+        <div class="q-opts">
+          ${letters.map((L, oi) => `
+            <label class="q-opt ${item.ans === oi ? 'is-correct' : ''}">
+              <input type="radio" name="ans_${qi}" ${item.ans === oi ? 'checked' : ''} onchange="App.setQAns(${qi}, ${oi})">
+              <span class="q-opt-tag">${L}</span>
+              <input type="text" value="${esc(item.opts[oi] || '')}" placeholder="Đáp án ${L}" onchange="App.updateQOpt(${qi}, ${oi}, this.value)">
+            </label>`).join('')}
+        </div>
+      </div>`).join('');
+  },
+  updateQ(i, k, v) { this.questions[i][k] = v.trim(); this.saveState(); },
+  updateQOpt(i, oi, v) { this.questions[i].opts[oi] = v.trim(); this.saveState(); },
+  setQAns(i, oi) { this.questions[i].ans = oi; this.saveState(); this.renderQuestionEditor(); },
+  addQuestion() {
+    this.questions.push({ q: 'Câu hỏi mới?', opts: ['Đáp án A','Đáp án B','Đáp án C','Đáp án D'], ans: 0 });
+    this.saveState(); this.renderQuestionEditor();
+    const list = document.getElementById('q-list-editor'); list.scrollTop = list.scrollHeight;
+  },
+  delQ(i) { this.questions.splice(i, 1); this.saveState(); this.renderQuestionEditor(); },
+  loadSampleQuestions() {
+    this.questions = JSON.parse(JSON.stringify(SAMPLE_QUESTIONS)); this.usedQIdx = [];
+    this.saveState(); this.renderQuestionEditor(); this.toast('Đã nạp 8 câu hỏi mẫu!');
+  },
+  clearQuestions() { this.questions = []; this.saveState(); this.renderQuestionEditor(); },
+  openBulkQuizModal() { document.getElementById('bulk-modal').classList.add('open'); },
+  applyBulkQuiz() {
+    const lines = document.getElementById('bulk-textarea').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const map = { A:0, B:1, C:2, D:3, '1':0, '2':1, '3':2, '4':3 };
+    let added = 0;
+    for (const ln of lines) {
+      const parts = ln.split('|').map(s=>s.trim());
+      if (parts.length >= 6) {
+        const ans = map[parts[5].toUpperCase()] ?? 0;
+        this.questions.push({ q: parts[0], opts: [parts[1], parts[2], parts[3], parts[4]], ans });
+        added++;
+      }
+    }
+    if (!added) return this.toast('Định dạng chưa đúng. Hãy dùng dấu | ngăn cách 6 phần.');
+    this.saveState(); this.renderQuestionEditor();
+    document.getElementById('bulk-textarea').value = '';
+    this.closeModal('bulk-modal');
+    this.toast(`Đã thêm thành công ${added} câu hỏi!`);
+  },
+
+  goToGameMenu() {
+    this.parseStudentsFromBox();
+    if (this.students.length === 0) {
+      this.toast('Vui lòng nhập ít nhất 1 tên học sinh!');
+      return;
+    }
+    if (this.mode === 'quiz' && this.questions.length === 0) {
+      this.toast('Vui lòng thêm ít nhất 1 câu hỏi trắc nghiệm!');
+      return;
+    }
+    Sound.play('click');
+    const pill = document.getElementById('menu-status-pill');
+    pill.textContent = this.mode === 'quiz'
+      ? `❓ Trắc nghiệm • ${this.questions.length} câu • ${this.students.length} HS`
+      : `🎯 Gọi tên • ${this.students.length} HS`;
+    this.showScreen('menu');
+  },
+
+  getRemainingStudents() {
+    if (!this.noRepeat) return [...this.students];
+    const rem = this.students.filter(n => !this.calledNames.includes(n));
+    return rem.length ? rem : [...this.students];
+  },
+  pickStudent(markCalled = true) {
+    if (!this.students.length) return 'Học sinh';
+    let pool = this.noRepeat ? this.students.filter(n => !this.calledNames.includes(n)) : [...this.students];
+    if (!pool.length) {
+      this.calledNames = [];
+      pool = [...this.students];
+      this.toast('Đã gọi hết cả lớp — tự động bắt đầu vòng mới!');
+    }
+    const chosen = pool[rand(pool.length)];
+    if (markCalled && !this.calledNames.includes(chosen)) {
+      this.calledNames.push(chosen);
+      this.saveState();
+    }
+    this.updateTopChips();
+    return chosen;
+  },
+  pickQuestion() {
+    if (!this.questions.length) return { q: 'Chưa có câu hỏi', opts: ['A','B','C','D'], ans: 0 };
+    if (this.usedQIdx.length >= this.questions.length) this.usedQIdx = [];
+    const avail = [];
+    for (let i = 0; i < this.questions.length; i++) if (!this.usedQIdx.includes(i)) avail.push(i);
+    const idx = avail[rand(avail.length)];
+    this.usedQIdx.push(idx);
+    this.qCursor = this.usedQIdx.length;
+    this.updateTopChips();
+    return this.questions[idx];
+  },
+  addScore(name, pts, isOk) {
+    if (!this.scores[name]) this.scores[name] = { pts: 0, ok: 0, bad: 0 };
+    this.scores[name].pts += pts;
+    if (isOk) this.scores[name].ok++; else this.scores[name].bad++;
+    this.saveState();
+  },
+  updateTopChips() {
+    const left = this.noRepeat ? this.students.filter(n => !this.calledNames.includes(n)).length : this.students.length;
+    const lc = document.getElementById('game-left-chip');
+    if (lc) lc.textContent = this.noRepeat ? `Còn: ${left}/${this.students.length} HS` : `Lớp: ${this.students.length} HS`;
+    const qc = document.getElementById('game-q-chip');
+    if (qc) {
+      qc.style.display = this.mode === 'quiz' ? '' : 'none';
+      qc.textContent = `Câu: ${Math.min(this.qCursor + 1, this.questions.length)}/${this.questions.length}`;
+    }
+    const mc = document.getElementById('game-mode-chip');
+    if (mc) mc.textContent = this.mode === 'quiz' ? '❓ Trắc nghiệm' : '🎯 Gọi tên';
+  },
+
+  registerTimer(id) { this.activeCleanup.push(() => clearInterval(id)); },
+  registerTimeout(id) { this.activeCleanup.push(() => clearTimeout(id)); },
+  cleanupGame() {
+    this.activeCleanup.forEach(fn => { try { fn(); } catch(e){} });
+    this.activeCleanup = [];
+    QuizUI.stopTimer();
+    this.closeModal('quiz-modal');
+    this.closeModal('reveal-modal');
+  },
+
+  launchGame(gameKey) {
+    Sound.ensure(); Sound.startBGM(); Sound.play('click');
+    this.cleanupGame();
+    this.activeGame = gameKey;
+    const titles = {
+      fishing: '🎣 Câu Cá Đại Dương',
+      racing:  '🏎️ Đường Đua Tốc Độ',
+      ufo:     '🛸 UFO Hút Học Sinh',
+      magic:   '🎩 Hộp Quà Ma Thuật',
+      blindbag:'🎁 Xé Túi Mù (BabyThree)'
+    };
+    document.getElementById('game-header-title').textContent = titles[gameKey];
+    Sound.setTrack(gameKey);
+    this.updateTopChips();
+    this.showScreen('game');
+    Games[gameKey].mount(document.getElementById('game-stage'));
+  },
+  restartCurrentGame() {
+    if (this.activeGame) this.launchGame(this.activeGame);
+  },
+  backToMenu() {
+    Sound.play('click');
+    this.showScreen('menu');
+  },
+
+  shakeStage() {
+    const s = document.getElementById('game-stage');
+    s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
+  },
+  openReveal(html, cb = null, actionsHtml = null) {
+    document.getElementById('reveal-content').innerHTML = html;
+    document.getElementById('reveal-actions').innerHTML = actionsHtml ||
+      `<button class="btn-3d btn-gold" onclick="App.closeReveal()">Tiếp tục ✨</button>`;
+    this.revealCb = cb;
+    document.getElementById('reveal-modal').classList.add('open');
+  },
+  closeReveal() {
+    Sound.play('click');
+    document.getElementById('reveal-modal').classList.remove('open');
+    const cb = this.revealCb; this.revealCb = null;
+    if (cb) cb();
+  },
+  closeModal(id) { document.getElementById(id).classList.remove('open'); },
+
+  openSpriteDrawer() {
+    this.renderSpriteSlots();
+    document.getElementById('sprite-modal').classList.add('open');
+  },
+  renderSpriteSlots() {
+    const grid = document.getElementById('sprite-slot-grid');
+    if (!grid) return;
+    grid.innerHTML = SPRITE_SLOTS.map(slot => {
+      const custom = Sprites.get(slot.key);
+      const bundled = window.VISUAL_ASSETS?.previewForSlot(slot.key);
+      let preview = '';
+      if (custom) preview = `<img src="${custom}" alt="${esc(slot.label)}">`;
+      else if (bundled) preview = `<img src="${bundled}" alt="${esc(slot.label)}">`;
+      else if (slot.key === 'babythree') preview = Art.babythree(0, false);
+      const badge = custom ? 'Tùy chỉnh riêng' : (bundled ? '3D PNG sẵn có' : 'Hình gốc');
+      return `<div class="sprite-slot ${custom ? 'has-custom' : ''}" onclick="document.getElementById('file-sp-${slot.key}').click()">
+        <div class="sprite-preview">${preview}</div>
+        <label>${esc(slot.label)}</label>
+        <span class="slot-origin">${badge}</span>
+        <input type="file" id="file-sp-${slot.key}" accept="image/*" style="display:none"
+          onchange="if(this.files[0]) Sprites.processUpload(this.files[0], '${slot.key}', document.getElementById('opt-remove-bg')?.checked ?? true)">
+      </div>`;
+    }).join('');
+  },
+
+  openScoreboard() {
+    const entries = Object.entries(this.scores).sort((a, b) => b[1].pts - a[1].pts);
+    let html = '';
+    if (entries.length) {
+      const top = entries.slice(0, 3);
+      html += `<div class="podium-wrap">
+        ${top[1] ? `<div class="podium-col"><div style="font-weight:900;color:#334155;">🥈 ${esc(top[1][0])}</div><div style="font-size:13px;color:#64748b;font-weight:800;">${top[1][1].pts}đ</div><div class="podium-block podium-2">2</div></div>` : ''}
+        ${top[0] ? `<div class="podium-col"><div style="font-size:30px;">🏆</div><div style="font-weight:900;color:#b45309;">${esc(top[0][0])}</div><div style="font-size:14px;color:#d97706;font-weight:900;">${top[0][1].pts}đ</div><div class="podium-block podium-1">1</div></div>` : ''}
+        ${top[2] ? `<div class="podium-col"><div style="font-weight:900;color:#9a3412;">🥉 ${esc(top[2][0])}</div><div style="font-size:13px;color:#c2410c;font-weight:800;">${top[2][1].pts}đ</div><div class="podium-block podium-3">3</div></div>` : ''}
+      </div>
+      <table class="lb-table"><thead><tr><th>#</th><th>Học sinh</th><th>Điểm</th><th>Đúng</th><th>Chưa đúng</th></tr></thead><tbody>
+      ${entries.map(([n, s], i) => `<tr><td>${i+1}</td><td>${esc(n)}</td><td><b>${s.pts}</b></td><td style="color:#16a34a">${s.ok}</td><td style="color:#e11d48">${s.bad}</td></tr>`).join('')}
+      </tbody></table>`;
+    } else {
+      html += `<p style="text-align:center;color:#6b7280;font-weight:700;padding:12px;">Chưa có điểm số nào. Hãy bắt đầu chơi chế độ Trắc nghiệm nhé!</p>`;
+    }
+    if (this.babythrees.length) {
+      html += `<h4 style="margin-top:18px;color:#be185d;">🧸 Tủ BabyThree đã mở (${this.babythrees.length})</h4>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          ${this.babythrees.map(b => `<div style="background:#fdf2f8;border:2px solid #f472b6;border-radius:14px;padding:6px 8px;text-align:center;width:104px;">
+            <div style="width:62px;height:62px;margin:0 auto;">${Art.babythree(b.idx)}</div>
+            <div style="font-size:11px;font-weight:900;color:#9d174d;">${esc(b.name)}</div>
+            <div style="font-size:10px;font-weight:800;color:#d97706;">${b.rarity}</div>
+          </div>`).join('')}
+        </div>`;
+    }
+    if (this.dolls.length) {
+      html += `<h4 style="margin-top:18px;color:#6d28d9;">🪆 Kệ Búp Bê Phần Thưởng (${this.dolls.length})</h4>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          ${this.dolls.map(d => `<div style="background:#f5f3ff;border:2px solid #a855f7;border-radius:14px;padding:6px 8px;text-align:center;width:104px;">
+            <div style="width:62px;height:62px;margin:0 auto;">${Art.doll(d.idx).svg}</div>
+            <div style="font-size:11px;font-weight:900;color:#5b21b6;">${esc(d.name)}</div>
+          </div>`).join('')}
+        </div>`;
+    }
+    document.getElementById('scoreboard-body').innerHTML = html;
+    document.getElementById('scoreboard-modal').classList.add('open');
+  },
+  resetScoresAndCollections() {
+    if (!confirm('Xóa toàn bộ điểm số, lịch sử gọi tên và tủ sưu tập quà?')) return;
+    this.scores = {}; this.dolls = []; this.babythrees = []; this.calledNames = []; this.ufoCaptives = [];
+    this.saveState(); this.updateTopChips(); this.openScoreboard();
+    this.toast('Đã đặt lại điểm và bộ sưu tập!');
+  },
+  exportScoreCSV() {
+    let csv = '\uFEFFHọc sinh,Điểm,Trả lời đúng,Trả lời sai\n';
+    for (const [n, s] of Object.entries(this.scores).sort((a,b)=>b[1].pts-a[1].pts)) {
+      csv += `"${n.replace(/"/g,'""')}",${s.pts},${s.ok},${s.bad}\n`;
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bang-diem-lop-hoc.csv';
+    a.click();
+    this.toast('Đã tải xuống bang-diem-lop-hoc.csv!');
+  },
+
+  handleKeys(e) {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (e.key.toLowerCase() === 'f') { document.getElementById('btn-fs').click(); return; }
+    if (e.key.toLowerCase() === 'm') { document.getElementById('btn-music').click(); return; }
+    if (document.getElementById('quiz-modal').classList.contains('open')) {
+      const idx = ['1','2','3','4'].indexOf(e.key);
+      if (idx >= 0) QuizUI.answer(idx);
+      return;
+    }
+    if (e.code === 'Space' && document.getElementById('screen-game').classList.contains('active')) {
+      if (document.getElementById('reveal-modal').classList.contains('open')) { this.closeReveal(); return; }
+      const primaryBtn = document.querySelector('#game-stage .js-primary-action');
+      if (primaryBtn && !primaryBtn.disabled) { e.preventDefault(); primaryBtn.click(); }
+    }
+  }
+};
+
+/* =====================================================================
+   7. SHARED QUIZ MODAL UI
+   ===================================================================== */
+const QuizUI = {
+  timerId: null,
+  cb: null,
+  qObj: null,
+  locked: false,
+  open(studentName, qObj, onResult) {
+    this.cb = onResult;
+    this.qObj = qObj;
+    this.locked = false;
+    document.getElementById('quiz-student-badge').textContent = `🎯 Học sinh: ${studentName}`;
+    document.getElementById('quiz-q-text').textContent = qObj.q;
+    const letters = ['A','B','C','D'];
+    document.getElementById('quiz-options-grid').innerHTML = qObj.opts.map((opt, i) => `
+      <button class="ans-btn" data-idx="${i}" onclick="QuizUI.answer(${i})">
+        <span class="ans-letter">${letters[i]}</span>
+        <span>${esc(opt)}</span>
+      </button>`).join('');
+    document.getElementById('quiz-modal').classList.add('open');
+    this.startTimer();
+  },
+  startTimer() {
+    this.stopTimer();
+    const wrap = document.getElementById('quiz-timer-wrap');
+    const fill = document.getElementById('quiz-timer-fill');
+    const lbl  = document.getElementById('quiz-timer-label');
+    if (App.timerSec <= 0) {
+      wrap.style.display = 'none'; lbl.textContent = '⏱ Không giới hạn'; return;
+    }
+    wrap.style.display = '';
+    let remain = App.timerSec;
+    fill.style.width = '100%';
+    lbl.textContent = `⏱ ${remain}s`;
+    this.timerId = setInterval(() => {
+      remain -= 0.25;
+      const pct = Math.max(0, (remain / App.timerSec) * 100);
+      fill.style.width = pct + '%';
+      lbl.textContent = `⏱ ${Math.ceil(Math.max(0, remain))}s`;
+      if (remain <= 3 && remain > 0 && Math.abs(remain - Math.round(remain)) < 0.01) Sound.play('beep');
+      if (remain <= 0) {
+        this.stopTimer();
+        this.answer(-1); // timeout
+      }
+    }, 250);
+  },
+  stopTimer() { clearInterval(this.timerId); this.timerId = null; },
+  answer(picked) {
+    if (this.locked) return;
+    this.locked = true;
+    this.stopTimer();
+    const correctIdx = this.qObj.ans;
+    const ok = picked === correctIdx;
+    document.querySelectorAll('#quiz-options-grid .ans-btn').forEach(btn => {
+      const i = Number(btn.dataset.idx);
+      btn.disabled = true;
+      if (i === correctIdx) btn.classList.add('correct');
+      else if (i === picked) btn.classList.add('wrong-picked');
+      else btn.classList.add('wrong');
+    });
+    if (ok) Sound.play('correct'); else Sound.play('wrong');
+    setTimeout(() => {
+      document.getElementById('quiz-modal').classList.remove('open');
+      if (this.cb) { const f = this.cb; this.cb = null; f(ok, picked); }
+    }, 950);
+  },
+  skip() {
+    this.stopTimer();
+    document.getElementById('quiz-modal').classList.remove('open');
+    if (this.cb) { const f = this.cb; this.cb = null; f(null, -1); }
+  }
+};
+
+/* =====================================================================
+   8. FIVE FULL-STAGE INTERACTIVE GAMES
+   ===================================================================== */
+const Games = {
+  /* -------------------- GAME 1: CÂU CÁ ĐẠI DƯƠNG -------------------- */
+  fishing: {
+    busy: false,
+    fishes: [],
+    mount(stage) {
+      this.busy = false;
+      stage.innerHTML = `
+        <div class="fishing-scene" id="fish-scene">
+          <div class="sun-orb"></div>
+          <div class="cloud-el cloud-1"></div>
+          <div class="cloud-el cloud-2" style="animation-delay:-14s"></div>
+          <div class="wave-crest back"></div>
+          <div class="light-rays"></div>
+          <div class="fisherman-boat" id="fisher-boat">
+            ${Art.fisher('idle')}
+            <div class="sweat-drop" id="fisher-sweat">💧</div>
+          </div>
+          <div class="wave-crest"></div>
+          <div class="water-zone" id="fish-water"></div>
+          <svg class="fish-line-svg" id="fish-line-svg">
+            <path id="rod-line-path" d="" fill="none" stroke="#fefce8" stroke-width="3" stroke-linecap="round"/>
+            <circle id="rod-bobber" cx="-50" cy="-50" r="10" fill="#ef4444" stroke="#fff" stroke-width="3"/>
+          </svg>
+          <div class="catch-fish-actor" id="catch-actor">
+            <div id="catch-fish-art" style="width:154px;height:110px;">${Art.fish(0)}</div>
+            <div class="fish-tag-sign" id="catch-fish-tag">Học sinh</div>
+          </div>
+          <div class="stage-action-dock">
+            <button class="btn-3d btn-gold js-primary-action" id="btn-cast-line" onclick="Games.fishing.cast()">🎣 Thả cần câu!</button>
+          </div>
+        </div>`;
+      const water = document.getElementById('fish-water');
+      for (let i = 0; i < 16; i++) {
+        const b = document.createElement('div');
+        b.className = 'bubble-dot';
+        const sz = 7 + Math.random() * 14;
+        b.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*96}%;bottom:${Math.random()*36}px;animation-duration:${4+Math.random()*5}s;animation-delay:${-Math.random()*6}s;`;
+        water.appendChild(b);
+      }
+      // 8 wandering 3D chibi fish with random depth, speed & occasional direction flips
+      this.fishes = [];
+      for (let i = 0; i < 8; i++) {
+        const el = document.createElement('div');
+        el.className = 'swim-fish';
+        el.innerHTML = `<div class="fish-flip">${Art.fish(i % 6)}</div>`;
+        const dir = Math.random() < 0.5 ? 1 : -1; // Art normalized to face LEFT -> scaleX(-1) goes RIGHT
+        const f = {
+          el,
+          flipEl: el.firstElementChild,
+          x: 6 + Math.random() * 84,
+          y: 12 + (i % 4) * 18 + Math.random() * 8,
+          vy: (Math.random() - 0.5) * 0.04,
+          spd: 0.06 + Math.random() * 0.11,
+          dir,
+          phase: Math.random() * Math.PI * 2,
+          turnAt: Date.now() + 2600 + Math.random() * 4800
+        };
+        el.style.top = f.y + '%';
+        el.style.left = f.x + '%';
+        f.flipEl.style.transform = dir > 0 ? 'scaleX(-1)' : 'scaleX(1)';
+        water.appendChild(el);
+        this.fishes.push(f);
+      }
+      const id = setInterval(() => {
+        const now = Date.now();
+        for (const f of this.fishes) {
+          if (now >= f.turnAt) {
+            if (Math.random() < 0.65) f.dir *= -1;
+            f.spd = 0.05 + Math.random() * 0.13;
+            f.vy = (Math.random() - 0.5) * 0.06;
+            f.turnAt = now + 2400 + Math.random() * 5200;
+            f.flipEl.style.transform = f.dir > 0 ? 'scaleX(-1)' : 'scaleX(1)';
+          }
+          f.x += f.spd * f.dir;
+          f.y += f.vy;
+          if (f.y < 10) { f.y = 10; f.vy = Math.abs(f.vy); }
+          if (f.y > 76) { f.y = 76; f.vy = -Math.abs(f.vy); }
+          if (f.x > 94) { f.x = 94; f.dir = -1; f.flipEl.style.transform = 'scaleX(1)'; }
+          if (f.x < 1)  { f.x = 1;  f.dir = 1;  f.flipEl.style.transform = 'scaleX(-1)'; }
+          f.el.style.left = f.x + '%';
+          f.el.style.top = (f.y + Math.sin(now / 420 + f.phase) * 1.8) + '%';
+        }
+      }, 32);
+      App.registerTimer(id);
+      requestAnimationFrame(() => this.drawLine(0, 0, false));
+    },
+    drawLine(tx, ty, showBobber = true) {
+      const boat = document.getElementById('fisher-boat');
+      const scene = document.getElementById('fish-scene');
+      if (!boat || !scene) return;
+      const sr = scene.getBoundingClientRect();
+      const br = boat.getBoundingClientRect();
+      // Exact tip of the 3D chibi bamboo rod on fisher.png
+      const sx = br.left - sr.left + br.width * 0.96;
+      const sy = br.top - sr.top + br.height * 0.09;
+      const path = document.getElementById('rod-line-path');
+      const bob = document.getElementById('rod-bobber');
+      if (!path || !bob) return;
+      if (!showBobber) {
+        path.setAttribute('d', `M ${sx} ${sy} Q ${sx + 4} ${sy + 32} ${sx + 2} ${sy + 72}`);
+        bob.setAttribute('cx', sx + 2); bob.setAttribute('cy', sy + 76);
+      } else {
+        const mx = (sx + tx) / 2, my = Math.max(sy, ty) - 24;
+        path.setAttribute('d', `M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`);
+        bob.setAttribute('cx', tx); bob.setAttribute('cy', ty);
+      }
+    },
+    setFisher(expr) {
+      const boat = document.getElementById('fisher-boat');
+      if (!boat) return;
+      const sweat = document.getElementById('fisher-sweat');
+      boat.querySelector('img, svg')?.remove();
+      boat.insertAdjacentHTML('afterbegin', Art.fisher(expr));
+      if (expr === 'surprised') {
+        sweat.style.display = 'block';
+        boat.classList.add('anim-surprised');
+        setTimeout(() => { boat.classList.remove('anim-surprised'); sweat.style.display = 'none'; }, 1400);
+      }
+    },
+    cast() {
+      if (this.busy) return;
+      this.busy = true;
+      const btn = document.getElementById('btn-cast-line');
+      btn.disabled = true;
+      const scene = document.getElementById('fish-scene');
+      const sr = scene.getBoundingClientRect();
+      const tx = sr.width * (0.48 + Math.random() * 0.22);
+      const ty = sr.height * 0.56;
+      const catchEl = document.getElementById('catch-actor');
+      catchEl.className = 'catch-fish-actor';
+      this.setFisher('idle');
+      Sound.play('whoosh');
+      this.drawLine(tx, ty, true);
+      setTimeout(() => { Sound.play('splash'); FX.splash(tx, sr.top + sr.height * 0.44); }, 250);
+      setTimeout(() => { Sound.play('bite'); this.drawLine(tx, ty + 28, true); }, 850);
+      setTimeout(() => { this.drawLine(tx, ty - 6, true); }, 1050);
+      setTimeout(() => {
+        Sound.play('bite');
+        this.drawLine(tx, ty + 36, true);
+        document.getElementById('fisher-boat')?.classList.add('pull');
+      }, 1250);
+
+      setTimeout(() => {
+        document.getElementById('fisher-boat')?.classList.remove('pull');
+        const student = App.pickStudent(true);
+        const fishPalette = rand(6);
+        document.getElementById('catch-fish-art').innerHTML = Art.fish(fishPalette, 'idle');
+        document.getElementById('catch-fish-tag').textContent = student;
+        catchEl.style.left = (tx / Math.max(1, sr.width) * 100) + '%';
+        catchEl.className = 'catch-fish-actor show';
+        this.drawLine(tx, sr.height * 0.48, true);
+
+        if (App.mode === 'call') {
+          this.setFisher('happy');
+          FX.fireworks(); Sound.play('correct');
+          App.openReveal(
+            `<div class="reveal-label">🎣 Câu được học sinh!</div>
+             <div class="reveal-art anim-bounce-happy">${Art.fish(fishPalette, 'happy')}</div>
+             <div class="reveal-name">${esc(student)}</div>`,
+            () => { this.busy = false; btn.disabled = false; this.setFisher('idle'); catchEl.className='catch-fish-actor'; this.drawLine(0,0,false); }
+          );
+        } else {
+          const q = App.pickQuestion();
+          QuizUI.open(student, q, ok => {
+            if (ok === true) {
+              App.addScore(student, 10, true);
+              this.setFisher('happy');
+              document.getElementById('catch-fish-art').innerHTML = Art.fish(fishPalette, 'happy');
+              catchEl.className = 'catch-fish-actor leap';
+              FX.fireworks();
+              FX.floatText(window.innerWidth * 0.5, window.innerHeight * 0.35, '+10 điểm! 🎉', '#fde047');
+              App.openReveal(
+                `<div class="reveal-label" style="color:#16a34a;">🎉 Tuyệt vời! Cá đã nhảy lên!</div>
+                 <div class="reveal-art anim-bounce-happy">${Art.fish(fishPalette, 'happy')}</div>
+                 <div class="reveal-name" style="color:#0284c7;">${esc(student)} +10đ</div>`,
+                () => { this.busy = false; btn.disabled = false; this.setFisher('idle'); catchEl.className='catch-fish-actor'; this.drawLine(0,0,false); }
+              );
+            } else if (ok === false) {
+              App.addScore(student, 0, false);
+              catchEl.className = 'catch-fish-actor escape';
+              this.setFisher('surprised');
+              App.shakeStage();
+              Sound.play('splash');
+              FX.splash(tx, sr.top + sr.height * 0.52);
+              App.openReveal(
+                `<div class="reveal-label" style="color:#e11d48;">😅 Ôi! Cá bơi mất rồi!</div>
+                 <div class="reveal-art anim-surprised">${Art.fisher('surprised')}</div>
+                 <div style="font-size:18px;font-weight:800;color:#475569;">${esc(student)} cố gắng câu ở lượt sau nhé!<br>Đáp án đúng: <span style="color:#16a34a;">${esc(q.opts[q.ans])}</span></div>`,
+                () => { this.busy = false; btn.disabled = false; this.setFisher('idle'); catchEl.className='catch-fish-actor'; this.drawLine(0,0,false); }
+              );
+            } else {
+              this.busy = false; btn.disabled = false; catchEl.className='catch-fish-actor'; this.drawLine(0,0,false);
+            }
+          });
+        }
+      }, 1700);
+    }
+  },
+  /* -------------------- GAME 2: ĐƯỜNG ĐUA TỐC ĐỘ -------------------- */
+  racing: {
+    racers: [],
+    stageEl: null,
+    turnIdx: 0,
+    busy: false,
+    mount(stage) {
+      this.stageEl = stage;
+      this.busy = false;
+      this.turnIdx = 0;
+      const pool = App.students.slice();
+      const heat = pool.slice(0, Math.min(8, pool.length));
+      this.racers = heat.map((name, i) => ({ name, idx: i, pos: 0 }));
+      this.renderTrack();
+    },
+    renderTrack() {
+      const stage = this.stageEl;
+      if (!stage) return;
+      stage.innerHTML = `
+        <div class="racing-scene">
+          <div class="race-sky-strip">
+            <div class="race-stands" id="race-stands"></div>
+          </div>
+          <div class="curb-top" id="curb-top"></div>
+          <div class="race-track-area" id="race-track">
+            <div class="finish-line"></div>
+            ${this.racers.map((r, i) => `
+              <div class="race-lane">
+                <div class="racer-unit" id="racer-${i}" style="left:16px">
+                  <div class="racer-sprite">${Art.car(i)}</div>
+                  <div class="racer-flag">${esc(r.name)}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+          <div class="curb-bot" id="curb-bot"></div>
+          <div class="stage-action-dock">
+            <button class="btn-3d btn-gold js-primary-action" id="btn-race-go" onclick="Games.racing.action()">
+              ${App.mode === 'call' ? '🚦 Bắt đầu đua chọn người thắng!' : '❓ Câu hỏi tăng tốc!'}
+            </button>
+            ${App.students.length > 8 ? `<button class="pill-btn" onclick="Games.racing.shuffleHeat()">🔀 Đổi nhóm 8 xe</button>` : ''}
+            <button class="pill-btn" onclick="Games.racing.showPodium()">🏆 Xếp hạng &amp; Trao cúp</button>
+          </div>
+        </div>`;
+      requestAnimationFrame(() => this.positionRacers());
+    },
+    shuffleHeat() {
+      if (this.busy) return;
+      const copy = [...App.students].sort(() => Math.random() - 0.5).slice(0, 8);
+      this.racers = copy.map((name, i) => ({ name, idx: i, pos: 0 }));
+      this.turnIdx = 0;
+      this.renderTrack();
+      App.toast('Đã xáo trộn 8 tay đua mới!');
+    },
+    setScroll(on) {
+      ['race-stands','curb-top','curb-bot'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('scroll', on);
+      });
+    },
+    positionRacers() {
+      const track = document.getElementById('race-track');
+      if (!track) return;
+      const tw = track.getBoundingClientRect().width || window.innerWidth;
+      const maxX = Math.max(140, tw - 270);
+      this.racers.forEach((r, i) => {
+        const el = document.getElementById('racer-' + i);
+        if (el) el.style.left = (16 + (Math.min(100, Math.max(0, r.pos)) / 100) * maxX) + 'px';
+      });
+    },
+    action() {
+      if (this.busy) return;
+      if (App.mode === 'call') this.runCallRace();
+      else this.runQuizTurn();
+    },
+    countdown(cb) {
+      const el = document.getElementById('traffic-countdown');
+      const seq = ['3','2','1','GO!'];
+      let i = 0;
+      el.style.display = 'block';
+      const step = () => {
+        el.textContent = seq[i];
+        el.style.color = i === 3 ? '#4ade80' : '#fde047';
+        Sound.play(i === 3 ? 'go' : 'beep');
+        i++;
+        if (i < seq.length) setTimeout(step, 520);
+        else setTimeout(() => { el.style.display = 'none'; cb(); }, 420);
+      };
+      step();
+    },
+    runCallRace() {
+      this.busy = true;
+      const btn = document.getElementById('btn-race-go'); btn.disabled = true;
+      this.racers.forEach(r => r.pos = 0);
+      this.positionRacers();
+      const winnerName = App.pickStudent(true);
+      let winIdx = this.racers.findIndex(r => r.name === winnerName);
+      if (winIdx < 0) {
+        winIdx = rand(this.racers.length);
+        this.racers[winIdx].name = winnerName;
+        const flag = document.querySelector(`#racer-${winIdx} .racer-flag`);
+        if (flag) flag.textContent = winnerName;
+      }
+      this.countdown(() => {
+        this.setScroll(true);
+        document.querySelectorAll('.racer-unit').forEach(u => u.classList.add('driving'));
+        let tick = 0;
+        const id = setInterval(() => {
+          tick++;
+          let finished = false;
+          this.racers.forEach((r, i) => {
+            // Dramatic random overtaking surges early, winner surges to victory near end
+            const uEl = document.getElementById('racer-' + i);
+            let boost = 1.0 + Math.random() * 2.9;
+            if (Math.random() < 0.14) {
+              boost += 2.2;
+              uEl?.classList.add('turbo');
+            } else {
+              uEl?.classList.remove('turbo');
+            }
+            if (i === winIdx && tick > 16) boost += 1.9 + Math.random() * 1.4;
+            r.pos += boost;
+            if (r.pos >= 100 && i === winIdx) finished = true;
+          });
+          this.racers.forEach((r, i) => {
+            if (i !== winIdx && r.pos >= 94) r.pos = 91 + Math.random() * 2;
+          });
+          this.positionRacers();
+          if (finished) {
+            clearInterval(id);
+            this.setScroll(false);
+            document.querySelectorAll('.racer-unit').forEach(u => u.classList.remove('driving','turbo'));
+            document.getElementById('racer-' + winIdx)?.classList.add('turbo');
+            Sound.play('correct'); FX.fireworks();
+            App.addScore(winnerName, 10, true);
+            App.openReveal(
+              `<div class="reveal-label">🏁 Quán quân về đích!</div>
+               <div class="reveal-art anim-bounce-happy">${Art.car(winIdx)}</div>
+               <div class="reveal-name">${esc(winnerName)}</div>`,
+              () => {
+                document.getElementById('racer-' + winIdx)?.classList.remove('turbo');
+                this.busy = false; btn.disabled = false;
+              }
+            );
+          }
+        }, 85);
+        App.registerTimer(id);
+      });
+    },
+    runQuizTurn() {
+      this.busy = true;
+      const btn = document.getElementById('btn-race-go'); btn.disabled = true;
+      const idx = this.turnIdx % this.racers.length;
+      this.turnIdx++;
+      document.querySelectorAll('.racer-unit').forEach(u => u.classList.remove('active-turn','turbo','smoke'));
+      const curUnit = document.getElementById('racer-' + idx);
+      curUnit?.classList.add('active-turn');
+      const r = this.racers[idx];
+      const q = App.pickQuestion();
+      QuizUI.open(r.name, q, ok => {
+        if (ok === true) {
+          r.pos = Math.min(100, r.pos + 26);
+          App.addScore(r.name, 10, true);
+          Sound.play('turbo');
+          curUnit?.classList.add('turbo');
+          FX.confetti();
+          FX.floatText(window.innerWidth * 0.5, window.innerHeight * 0.35, 'TURBO +10! 🔥', '#fde047');
+        } else if (ok === false) {
+          r.pos = Math.max(0, r.pos - 8);
+          App.addScore(r.name, 0, false);
+          Sound.play('skid');
+          curUnit?.classList.add('smoke');
+          App.shakeStage();
+          App.toast(`${r.name} bị giảm tốc! Đáp án đúng: ${q.opts[q.ans]}`);
+        }
+        this.positionRacers();
+        setTimeout(() => {
+          curUnit?.classList.remove('turbo','smoke');
+          if (r.pos >= 100) {
+            FX.fireworks(); Sound.play('secret');
+            this.showPodium(r.name);
+          }
+          this.busy = false; btn.disabled = false;
+        }, 900);
+      });
+    },
+    showPodium(winnerName = null) {
+      const sorted = [...this.racers].sort((a, b) => b.pos - a.pos);
+      const top = sorted.slice(0, 3);
+      FX.fireworks();
+      App.openReveal(
+        `<div class="reveal-label">🏆 Bảng Xếp Hạng &amp; Trao Cúp</div>
+         ${winnerName ? `<div style="font-size:24px;font-weight:900;color:#e11d74;">Chúc mừng ${esc(winnerName)} về đích đầu tiên!</div>` : ''}
+         <div class="podium-wrap">
+           ${top[1] ? `<div class="podium-col" style="width:110px;"><div style="font-size:13px;font-weight:900;color:#334155;">${esc(top[1].name)}</div><div class="podium-block podium-2">2</div></div>` : ''}
+           ${top[0] ? `<div class="podium-col" style="width:120px;"><div style="font-size:28px;">🏆</div><div style="font-size:14px;font-weight:900;color:#b45309;">${esc(top[0].name)}</div><div class="podium-block podium-1">1</div></div>` : ''}
+           ${top[2] ? `<div class="podium-col" style="width:110px;"><div style="font-size:13px;font-weight:900;color:#9a3412;">${esc(top[2].name)}</div><div class="podium-block podium-3">3</div></div>` : ''}
+         </div>
+         <table class="lb-table"><thead><tr><th>Hạng</th><th>Tay đua</th><th>Tiến độ</th></tr></thead><tbody>
+           ${sorted.map((x,i)=>`<tr><td>#${i+1}</td><td>${esc(x.name)}</td><td><b>${Math.round(x.pos)}%</b></td></tr>`).join('')}
+         </tbody></table>`
+      );
+    }
+  },
+  /* -------------------- GAME 3: UFO HÚT HỌC SINH -------------------- */
+  ufo: {
+    kids: [],
+    busy: false,
+    mount(stage) {
+      this.busy = false;
+      const pool = App.getRemainingStudents().filter(n => !App.ufoCaptives.includes(n));
+      const shown = (pool.length ? pool : App.students).slice(0, 14);
+      this.kids = shown.map((name, i) => ({
+        name, idx: i,
+        x: 6 + (i % 7) * 12.8 + Math.random() * 3.5,
+        y: 60 + Math.floor(i / 7) * 14 + Math.random() * 4,
+        captured: false,
+        facing: Math.random() < 0.5 ? 1 : -1
+      }));
+      stage.innerHTML = `
+        <div class="ufo-scene" id="ufo-scene">
+          <div class="ufo-stars"></div>
+          <div class="ufo-fence"></div>
+          <div class="ufo-captives-strip" id="ufo-captives-strip">
+            <span style="font-size:12px;font-weight:900;color:#67e8f9;" id="ufo-cap-label">🛸 Trong UFO: ${App.ufoCaptives.length} bạn</span>
+            <button class="mini-btn" style="padding:4px 9px;font-size:11px;" onclick="Games.ufo.rescueAll()">🦸 Giải cứu</button>
+          </div>
+          <div class="ufo-craft" id="ufo-craft" style="left:50%">
+            <div class="ufo-craft-inner">${Art.ufo()}</div>
+            <div class="ufo-beam" id="ufo-beam"></div>
+          </div>
+          ${this.kids.map((k, i) => `
+            <div class="ufo-student strolling ${k.facing < 0 ? 'face-left' : ''}" id="ufo-kid-${i}" style="left:${k.x}%;top:${k.y}%">
+              <div class="ufo-student-tag">${esc(k.name)}</div>
+              <div class="ufo-student-art">${Art.student(i)}</div>
+            </div>`).join('')}
+          <div class="stage-action-dock">
+            <button class="btn-3d btn-cyan js-primary-action" id="btn-ufo-scan" onclick="Games.ufo.scan()">🛸 Quét tín hiệu &amp; Hút học sinh!</button>
+          </div>
+        </div>`;
+      // Continuous ambient random strolling on yard + UFO sky patrol!
+      const idleInt = setInterval(() => {
+        if (this.busy) return;
+        const alive = this.kids.filter(k => !k.captured);
+        alive.forEach(k => {
+          if (Math.random() < 0.48) {
+            const dx = (Math.random() - 0.5) * 10;
+            const dy = (Math.random() - 0.5) * 4;
+            k.x = Math.max(4, Math.min(89, k.x + dx));
+            k.y = Math.max(58, Math.min(76, k.y + dy));
+            const el = document.getElementById('ufo-kid-' + k.idx);
+            if (el) {
+              el.style.left = k.x + '%';
+              el.style.top = k.y + '%';
+              el.classList.toggle('face-left', dx < 0);
+            }
+          }
+        });
+        const craft = document.getElementById('ufo-craft');
+        if (craft && Math.random() < 0.55) {
+          craft.style.left = (16 + Math.random() * 68) + '%';
+        }
+      }, 950);
+      App.registerTimer(idleInt);
+    },
+    scan() {
+      if (this.busy) return;
+      const alive = this.kids.filter(k => !k.captured);
+      if (!alive.length) {
+        App.toast('Đã hết bạn trên sân! Bấm "Chơi lại" hoặc "Giải cứu" để tiếp tục.');
+        return;
+      }
+      this.busy = true;
+      const btn = document.getElementById('btn-ufo-scan'); btn.disabled = true;
+      const craft = document.getElementById('ufo-craft');
+      const beam = document.getElementById('ufo-beam');
+      beam.className = 'ufo-beam';
+      alive.forEach(k => {
+        const el = document.getElementById('ufo-kid-' + k.idx);
+        el?.classList.remove('strolling');
+        el?.classList.add('running');
+      });
+      let ticks = 0;
+      const runInt = setInterval(() => {
+        ticks++;
+        Sound.play('radar');
+        alive.forEach(k => {
+          const dx = (Math.random() - 0.5) * 20;
+          k.x = Math.max(4, Math.min(89, k.x + dx));
+          k.y = Math.max(58, Math.min(76, k.y + (Math.random() - 0.5) * 5));
+          const el = document.getElementById('ufo-kid-' + k.idx);
+          if (el) {
+            el.style.left = k.x + '%';
+            el.style.top = k.y + '%';
+            el.classList.toggle('face-left', dx < 0);
+          }
+        });
+        craft.style.left = (14 + Math.random() * 72) + '%';
+        if (ticks >= 7) {
+          clearInterval(runInt);
+          const target = alive[rand(alive.length)];
+          const tEl = document.getElementById('ufo-kid-' + target.idx);
+          craft.style.left = (target.x + 3) + '%';
+          setTimeout(() => {
+            beam.className = 'ufo-beam on';
+            Sound.play('beam');
+            tEl.classList.remove('running');
+            tEl.classList.add('abducted');
+            tEl.style.top = '17%';
+            alive.forEach(k => {
+              const el = document.getElementById('ufo-kid-' + k.idx);
+              el?.classList.remove('running');
+              if (k !== target) el?.classList.add('strolling');
+            });
+            if (!App.calledNames.includes(target.name)) { App.calledNames.push(target.name); App.saveState(); App.updateTopChips(); }
+            setTimeout(() => {
+              if (App.mode === 'call') {
+                FX.confetti(); Sound.play('correct');
+                App.openReveal(
+                  `<div class="reveal-label" style="color:#0284c7;">🛸 UFO đã hút được bạn!</div>
+                   <div class="reveal-art anim-bounce-happy">${Art.student(target.idx)}</div>
+                   <div class="reveal-name">${esc(target.name)}</div>`,
+                  () => {
+                    beam.className = 'ufo-beam';
+                    tEl.classList.remove('abducted');
+                    tEl.classList.add('strolling');
+                    tEl.style.top = target.y + '%';
+                    this.busy = false; btn.disabled = false;
+                  }
+                );
+              } else {
+                const q = App.pickQuestion();
+                QuizUI.open(target.name, q, ok => {
+                  if (ok === true) {
+                    App.addScore(target.name, 10, true);
+                    beam.className = 'ufo-beam on rescue';
+                    tEl.classList.remove('abducted');
+                    tEl.classList.add('strolling');
+                    tEl.style.top = target.y + '%';
+                    FX.fireworks();
+                    App.openReveal(
+                      `<div class="reveal-label" style="color:#16a34a;">🎉 Trả lời đúng! Được trả về sân!</div>
+                       <div class="reveal-art anim-bounce-happy">${Art.student(target.idx)}</div>
+                       <div class="reveal-name" style="color:#16a34a;">${esc(target.name)} +10đ</div>`,
+                      () => { beam.className = 'ufo-beam'; this.busy = false; btn.disabled = false; }
+                    );
+                  } else if (ok === false) {
+                    App.addScore(target.name, 0, false);
+                    target.captured = true;
+                    tEl.classList.add('captured');
+                    App.ufoCaptives.push(target.name);
+                    document.getElementById('ufo-cap-label').textContent = `🛸 Trong UFO: ${App.ufoCaptives.length} bạn`;
+                    App.shakeStage(); Sound.play('poof');
+                    App.openReveal(
+                      `<div class="reveal-label" style="color:#e11d48;">🛸 Bị giữ tạm trong UFO!</div>
+                       <div class="reveal-art anim-float">${Art.ufo()}</div>
+                       <div style="font-size:17px;font-weight:800;color:#475569;">${esc(target.name)} tạm ngồi tàu vũ trụ ngắm sao nhé!<br>Đáp án đúng: <span style="color:#16a34a;">${esc(q.opts[q.ans])}</span></div>`,
+                      () => { beam.className = 'ufo-beam'; this.busy = false; btn.disabled = false; }
+                    );
+                  } else {
+                    beam.className = 'ufo-beam'; tEl.classList.remove('abducted'); tEl.classList.add('strolling'); tEl.style.top = target.y + '%';
+                    this.busy = false; btn.disabled = false;
+                  }
+                });
+              }
+            }, 900);
+          }, 420);
+        }
+      }, 280);
+      App.registerTimer(runInt);
+    },
+    rescueAll() {
+      if (!App.ufoCaptives.length) return App.toast('Hiện chưa có bạn nào bị giữ trong UFO!');
+      App.ufoCaptives = [];
+      this.kids.forEach(k => {
+        k.captured = false;
+        const el = document.getElementById('ufo-kid-' + k.idx);
+        if (el) { el.classList.remove('captured','abducted'); el.classList.add('strolling'); el.style.top = k.y + '%'; }
+      });
+      document.getElementById('ufo-cap-label').textContent = '🛸 Trong UFO: 0 bạn';
+      FX.fireworks(); Sound.play('secret');
+      App.toast('🦸 Đã giải cứu tất cả học sinh khỏi UFO!');
+    }
+  },
+  /* -------------------- GAME 4: HỘP QUÀ MA THUẬT -------------------- */
+  magic: {
+    busy: false,
+    mount(stage) {
+      this.busy = false;
+      const shown = App.getRemainingStudents().slice(0, 18);
+      stage.innerHTML = `
+        <div class="magic-scene" id="magic-scene">
+          <div class="magic-curtain"></div>
+          <div class="magic-curtain right"></div>
+          <div class="doll-shelf">
+            <span style="font-size:12px;font-weight:900;color:#fde047;">🪆 Kệ búp bê (${App.dolls.length})</span>
+            <div class="mini-collection-row" id="magic-doll-row">
+              ${App.dolls.slice(-8).map(d => `<div class="mini-col-icon" title="${esc(d.name)}">${Art.doll(d.idx).svg}</div>`).join('')}
+            </div>
+          </div>
+          <div class="floating-slips-layer" id="slips-layer">
+            ${shown.map((n, i) => {
+              const left = 6 + (i % 6) * 15 + Math.random() * 4;
+              const top = 8 + Math.floor(i / 6) * 28 + Math.random() * 8;
+              const rot = (Math.random() - 0.5) * 18;
+              const sd=(2.8+Math.random()*2.2).toFixed(2); const sdelay=(-Math.random()*3).toFixed(2); return `<div class="paper-slip" data-name="${esc(n)}" style="left:${left}%;top:${top}%;--sd:${sd}s;--sdelay:${sdelay}s;transform:rotate(${rot}deg);">${esc(n)}</div>`;
+            }).join('')}
+          </div>
+          <div class="magic-emerge" id="magic-emerge">
+            <div id="magic-emerge-art" style="width:140px;height:140px;"></div>
+            <div class="paper-slip" style="position:static;font-size:20px;padding:8px 20px;" id="magic-emerge-name">Tên HS</div>
+          </div>
+          <div class="magic-teacher-wrap" id="magic-teacher">${Art.teacher()}</div>
+          <div class="magic-hat-wrap" id="magic-hat">${Art.hat()}</div>
+          <div class="magic-table"></div>
+          <div class="stage-action-dock">
+            <button class="btn-3d btn-pink js-primary-action" id="btn-magic-cast" onclick="Games.magic.cast()">✨ Cô gõ đũa phép!</button>
+          </div>
+        </div>`;
+    },
+    cast() {
+      if (this.busy) return;
+      this.busy = true;
+      const btn = document.getElementById('btn-magic-cast'); btn.disabled = true;
+      const slips = [...document.querySelectorAll('#slips-layer .paper-slip')];
+      const hat = document.getElementById('magic-hat');
+      const teacher = document.getElementById('magic-teacher');
+      const emerge = document.getElementById('magic-emerge');
+      emerge.className = 'magic-emerge';
+      document.getElementById('magic-emerge-art').innerHTML = '';
+
+      // 1. Swirl all slips into the hat!
+      Sound.play('swirl');
+      slips.forEach((s, i) => {
+        setTimeout(() => {
+          s.classList.add('swirling'); s.style.left = '54%'; s.style.top = '155%';
+          s.style.transform = 'scale(0.15) rotate(540deg)';
+          s.style.opacity = '0';
+        }, i * 35);
+      });
+
+      // 2. Teacher taps wand twice!
+      setTimeout(() => {
+        teacher.classList.add('tap');
+        hat.classList.add('shake-hat');
+        Sound.play('wandTap');
+        const hr = hat.getBoundingClientRect();
+        FX.burst(hr.left + hr.width / 2, hr.top + 30, 32, ['#fde047','#f472b6','#c084fc','#ffffff']);
+      }, 900);
+
+      // 3. Student paper slip flies out!
+      setTimeout(() => {
+        teacher.classList.remove('tap');
+        hat.classList.remove('shake-hat');
+        const student = App.pickStudent(true);
+        document.getElementById('magic-emerge-name').textContent = student;
+        emerge.className = 'magic-emerge show';
+        Sound.play('boop');
+
+        if (App.mode === 'call') {
+          FX.confetti(); Sound.play('correct');
+          App.openReveal(
+            `<div class="reveal-label">🎩 Chiếc mũ ma thuật đã chọn!</div>
+             <div class="reveal-art anim-bounce-happy">${Art.hat()}</div>
+             <div class="reveal-name">${esc(student)}</div>`,
+            () => this.resetSlips(btn)
+          );
+        } else {
+          const q = App.pickQuestion();
+          QuizUI.open(student, q, ok => {
+            if (ok === true) {
+              const dollIdx = rand(6);
+              const doll = Art.doll(dollIdx);
+              App.addScore(student, 10, true);
+              App.dolls.push({ name: student, idx: dollIdx, title: doll.title });
+              App.saveState();
+              document.getElementById('magic-emerge-art').innerHTML = doll.svg;
+              FX.fireworks(); Sound.play('secret');
+              App.openReveal(
+                `<div class="reveal-label" style="color:#9333ea;">✨ Biến hình thành Búp bê đáng yêu!</div>
+                 <div class="reveal-art anim-bounce-happy">${doll.svg}</div>
+                 <div class="reveal-name" style="color:#be185d;">${esc(student)}</div>
+                 <div style="font-size:15px;font-weight:800;color:#6d28d9;">Phần thưởng: ${doll.title} (+10đ)</div>`,
+                () => this.resetSlips(btn)
+              );
+            } else if (ok === false) {
+              App.addScore(student, 0, false);
+              emerge.className = 'magic-emerge vanish';
+              Sound.play('poof');
+              App.shakeStage();
+              App.openReveal(
+                `<div class="reveal-label" style="color:#e11d48;">💨 Úm ba la... Mảnh giấy tan biến mất!</div>
+                 <div style="font-size:17px;font-weight:800;color:#475569;">${esc(student)} hẹn lượt sau phục thù nhé!<br>Đáp án đúng: <span style="color:#16a34a;">${esc(q.opts[q.ans])}</span></div>`,
+                () => this.resetSlips(btn)
+              );
+            } else {
+              this.resetSlips(btn);
+            }
+          });
+        }
+      }, 1750);
+    },
+    resetSlips(btn) {
+      this.busy = false;
+      App.restartCurrentGame();
+    }
+  },
+
+  /* -------------------- GAME 5: XÉ TÚI MÙ (BABYTHREE) -------------------- */
+  blindbag: {
+    bags: [],
+    selectedIdx: -1,
+    busy: false,
+    mount(stage) {
+      this.busy = false; this.selectedIdx = -1;
+      const pool = App.getRemainingStudents().slice(0, 12);
+      this.bags = pool.map((name, i) => ({ name, idx: i, palette: i % 7, opened: false }));
+      stage.innerHTML = `
+        <div class="blindbag-scene">
+          <div class="babythree-shelf">
+            <span style="font-size:12px;font-weight:900;">🧸 Sưu tập BabyThree (${App.babythrees.length})</span>
+            <div class="mini-collection-row">
+              ${App.babythrees.slice(-6).map(b => `<div class="mini-col-icon" title="${esc(b.name)} (${b.rarity})">${Art.babythree(b.idx)}</div>`).join('')}
+            </div>
+          </div>
+          <div class="bag-grid" id="bag-grid">
+            ${this.bags.map((b, i) => `
+              <div class="blind-bag-card" id="bag-card-${i}" style="--bd:${(2.6+((i*0.37)%1.5)).toFixed(2)}s;--bdelay:${(-(i*0.42)%2.5).toFixed(2)}s;" onclick="Games.blindbag.pickDirect(${i})">
+                ${Art.bag(b.palette)}
+                <div class="bag-name-pill">${esc(b.name)}</div>
+              </div>`).join('')}
+          </div>
+          <div class="tear-stage-overlay" id="tear-overlay">
+            <div style="font-size:20px;font-weight:900;color:#be123c;" id="tear-title">Kéo thanh kéo hoặc bấm để xé túi mù!</div>
+            <div class="big-bag-box" id="big-bag-box">
+              <div class="tear-strip" id="tear-strip"><span>✂️ XÉ Ở ĐÂY</span><span>⟶</span></div>
+              <div class="big-bag-body" id="big-bag-body"></div>
+            </div>
+            <div class="tear-slider-wrap">
+              <input type="range" min="0" max="100" value="0" class="tear-slider" id="tear-slider" oninput="Games.blindbag.onSlide(this.value)">
+              <span style="font-size:12.5px;font-weight:800;color:#9d174d;">Kéo hết sang phải để xé!</span>
+            </div>
+            <div style="display:flex;gap:12px;">
+              <button class="btn-3d btn-pink js-primary-action" id="btn-rip-now" onclick="Games.blindbag.triggerRip()">✂️ Xé túi ngay!</button>
+              <button class="pill-btn" style="color:#9d174d;background:#fff;border-color:#f472b6;" onclick="Games.blindbag.cancelTear()">Đóng</button>
+            </div>
+          </div>
+          <div class="stage-action-dock">
+            <button class="btn-3d btn-pink js-primary-action" id="btn-bag-rand" onclick="Games.blindbag.randomPick()">🎁 Chọn ngẫu nhiên 1 túi mù!</button>
+          </div>
+        </div>`;
+    },
+    randomPick() {
+      if (this.busy) return;
+      const avail = this.bags.filter(b => !b.opened);
+      if (!avail.length) { App.calledNames = []; App.restartCurrentGame(); return; }
+      this.busy = true;
+      const target = avail[rand(avail.length)];
+      let hop = 0, last = -1;
+      const total = 10 + rand(5);
+      const step = () => {
+        if (last >= 0) document.getElementById('bag-card-' + last)?.classList.remove('spotlight');
+        const cur = avail[hop % avail.length];
+        document.getElementById('bag-card-' + cur.idx)?.classList.add('spotlight');
+        last = cur.idx;
+        Sound.play('boop');
+        hop++;
+        if (hop < total) setTimeout(step, 80 + hop * 16);
+        else {
+          document.getElementById('bag-card-' + last)?.classList.remove('spotlight');
+          document.getElementById('bag-card-' + target.idx)?.classList.add('spotlight');
+          setTimeout(() => { this.busy = false; this.openTearStage(target.idx); }, 400);
+        }
+      };
+      step();
+    },
+    pickDirect(idx) {
+      if (this.busy || this.bags[idx]?.opened) return;
+      Sound.play('click');
+      this.openTearStage(idx);
+    },
+    openTearStage(idx) {
+      this.selectedIdx = idx;
+      const b = this.bags[idx];
+      const box = document.getElementById('big-bag-box');
+      box.className = 'big-bag-box';
+      document.getElementById('tear-slider').value = 0;
+      document.getElementById('tear-strip').style.transform = '';
+      document.getElementById('tear-strip').style.opacity = '1';
+      document.getElementById('big-bag-body').innerHTML = Art.bag(b.palette);
+      document.getElementById('tear-title').textContent = `Túi mù bí ẩn sẵn sàng — Hãy xé nào!`;
+      document.getElementById('btn-rip-now').disabled = false;
+      document.getElementById('tear-overlay').classList.add('open');
+    },
+    cancelTear() {
+      document.getElementById('tear-overlay').classList.remove('open');
+      this.busy = false;
+    },
+    onSlide(val) {
+      const strip = document.getElementById('tear-strip');
+      strip.style.transform = `translateX(${val * 1.15}%) rotate(${val * 0.2}deg)`;
+      strip.style.opacity = String(Math.max(0.15, 1 - val / 100));
+      if (Number(val) >= 92) this.triggerRip();
+    },
+    triggerRip() {
+      if (this.busy) return;
+      this.busy = true;
+      document.getElementById('btn-rip-now').disabled = true;
+      const b = this.bags[this.selectedIdx];
+      const box = document.getElementById('big-bag-box');
+      box.classList.add('ripping');
+      Sound.play('rip');
+      FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.42, 48, ['#fbcfe8','#fde047','#6ee7b7','#ffffff','#f472b6']);
+      b.opened = true;
+      if (!App.calledNames.includes(b.name)) { App.calledNames.push(b.name); App.saveState(); App.updateTopChips(); }
+      document.getElementById('bag-card-' + b.idx)?.classList.add('opened');
+
+      setTimeout(() => {
+        if (App.mode === 'call') {
+          document.getElementById('tear-overlay').classList.remove('open');
+          FX.confetti(); Sound.play('correct');
+          App.openReveal(
+            `<div class="reveal-label">🎁 Xé túi mù trúng bạn!</div>
+             <div class="reveal-art anim-bounce-happy">${Art.bag(b.palette)}</div>
+             <div class="reveal-name">${esc(b.name)}</div>`,
+            () => { this.busy = false; }
+          );
+        } else {
+          const q = App.pickQuestion();
+          QuizUI.open(b.name, q, ok => {
+            if (ok === true) {
+              // Rarity roll: 60% Thường, 30% Hiếm, 10% SECRET!
+              const r = Math.random();
+              let bbIdx, rarity, rClass;
+              if (r < 0.10) { bbIdx = 5; rarity = 'SECRET ✨'; rClass = 'rarity-secret'; Sound.play('secret'); FX.fireworks(); }
+              else if (r < 0.40) { bbIdx = 3 + rand(2); rarity = 'HIẾM ⭐'; rClass = 'rarity-rare'; Sound.play('correct'); FX.confetti(); }
+              else { bbIdx = rand(3); rarity = 'THƯỜNG'; rClass = 'rarity-common'; Sound.play('correct'); FX.confetti(); }
+              App.addScore(b.name, bbIdx === 5 ? 20 : 10, true);
+              App.babythrees.push({ name: b.name, idx: bbIdx, title: 'BabyThree', rarity });
+              App.saveState();
+              document.getElementById('tear-overlay').classList.remove('open');
+              App.openReveal(
+                `<div class="rarity-badge ${rClass}">${rarity}</div>
+                 <div class="reveal-art anim-bounce-happy">${Art.babythree(bbIdx, bbIdx === 0)}</div>
+                 <div class="reveal-name" style="color:#be185d;">${esc(b.name)}</div>
+                 <div style="font-size:16px;font-weight:900;color:#6d28d9;">Chúc mừng nhận được 1 bé BabyThree!</div>`,
+                () => { this.busy = false; App.restartCurrentGame(); }
+              );
+            } else if (ok === false) {
+              App.addScore(b.name, 0, false);
+              box.classList.add('shrink-pop');
+              Sound.play('poof'); App.shakeStage();
+              setTimeout(() => {
+                document.getElementById('tear-overlay').classList.remove('open');
+                App.openReveal(
+                  `<div class="reveal-label" style="color:#e11d48;">💨 Ôi! Túi mù đã biến mất rồi!</div>
+                   <div style="font-size:17px;font-weight:800;color:#475569;">${esc(b.name)} thử lại ở túi tiếp theo nhé!<br>Đáp án đúng: <span style="color:#16a34a;">${esc(q.opts[q.ans])}</span></div>`,
+                  () => { this.busy = false; }
+                );
+              }, 450);
+            } else {
+              document.getElementById('tear-overlay').classList.remove('open');
+              this.busy = false;
+            }
+          });
+        }
+      }, 650);
+    }
+  }
+};
+
+window.addEventListener('DOMContentLoaded', async () => {
+  await Sprites.init();
+  if (window.VISUAL_ASSETS) window.VISUAL_ASSETS.installInto(Art, Sprites);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.getElementById('modal-sprites')?.classList.remove('open');
+      document.getElementById('modal-scoreboard')?.classList.remove('open');
+      const tear = document.getElementById('tear-overlay');
+      if (tear && tear.classList.contains('open') && !Games.blindbag.busy) Games.blindbag.cancelTear();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (App.activeGame === 'racing') Games.racing.positionRacers();
+    if (App.activeGame === 'fishing' && !Games.fishing.busy) Games.fishing.drawLine(0, 0, false);
+  });
+  App.init();
+});
+</script>
+</body>
+</html>
